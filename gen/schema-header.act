@@ -2487,8 +2487,14 @@ class DType(object):
     builtin_type: str
     default: ?value
     units: ?str
+    typedefs: list[str]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value):
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, typedefs: list[str]=[]):
+        """typedefs are the typedefs the type derives from as module:name,
+        nearest first. A leaf of type foo:bar, where foo:bar is derived from
+        baz:qux, has typedefs ["foo:bar", "baz:qux"]. The module is the module
+        that defines the typedef, never a prefix.
+        """
         self.name = name
         self.config = False
         self.description = description
@@ -2497,6 +2503,7 @@ class DType(object):
         self.exts = exts
         self.builtin_type = builtin_type
         self.default = default
+        self.typedefs = typedefs
 
     @staticmethod
     def from_resolved_type(type: ResolvedType, context: DTypeContext) -> DType:
@@ -2545,11 +2552,20 @@ class DType(object):
     def validate_value(self, val: value) -> bool:
         return False
 
+    def derived_from(self, module: str, typedef: str) -> bool:
+        """Return True if the type is the typedef or derived from it
+
+        module is the name of the module that defines the typedef.
+        """
+        return "{module}:{typedef}" in self.typedefs
+
     def prtyinst(self) -> str:
         return "DType({self.format_common_params()})"
 
     def format_common_params(self) -> str:
-        return "name={repr(self.name)}, description={repr(self.description)}, reference={repr(self.reference)}, units={repr(self.units)}, exts={repr(self.exts)}, builtin_type={repr(self.builtin_type)}, default={repr_value(self.default)}"
+        # typedefs is left out when empty so types without typedefs print as before
+        typedefs = ", typedefs={repr(self.typedefs)}" if self.typedefs else ""
+        return "name={repr(self.name)}, description={repr(self.description)}, reference={repr(self.reference)}, units={repr(self.units)}, exts={repr(self.exts)}, builtin_type={repr(self.builtin_type)}, default={repr_value(self.default)}{typedefs}"
 
     def format_short_hint(self) -> str:
         return  self.builtin_type if self.builtin_type == self.name else "{self.builtin_type} {self.name}"
@@ -2565,14 +2581,14 @@ class DType(object):
 class DTypeBinary(DType):
     length: ?Ranges[int]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, length: ?Ranges[int]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, length: ?Ranges[int], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.length = length
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeBinary:
         t = resolver.type
-        return DTypeBinary(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.length)
+        return DTypeBinary(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.length, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         if isinstance(val, bytes):
@@ -2597,14 +2613,14 @@ class DTypeBinary(DType):
 class DTypeBits(DType):
     name_to_pos: dict[str, int]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, name_to_pos: dict[str, int]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, name_to_pos: dict[str, int], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.name_to_pos = name_to_pos
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeBits:
         t = resolver.type
-        return DTypeBits(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.bits)
+        return DTypeBits(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.bits, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         if isinstance(val, list):
@@ -2637,13 +2653,13 @@ class DTypeBits(DType):
 class DTypeBoolean(DType):
     # No restrictions
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeBoolean:
         t = resolver.type
-        return DTypeBoolean(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default)
+        return DTypeBoolean(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         return isinstance(val, bool)
@@ -2655,8 +2671,8 @@ class DTypeDecimal64(DType):
     fraction_digits: int
     ranges: ?Ranges[Decimal]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, fraction_digits: int, ranges: ?Ranges[Decimal]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, fraction_digits: int, ranges: ?Ranges[Decimal], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.fraction_digits = fraction_digits
         self.ranges = ranges
 
@@ -2665,7 +2681,7 @@ class DTypeDecimal64(DType):
         _fraction_digits = resolver.fraction_digits
         if _fraction_digits is not None:
             t = resolver.type
-            return DTypeDecimal64(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, _fraction_digits, resolver.decimal_ranges)
+            return DTypeDecimal64(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, _fraction_digits, resolver.decimal_ranges, typedefs=resolver.typedefs)
         raise ValueError("Missing required fraction-digits for decimal64 type \"{resolver.type.name}\"")
 
     def validate_value(self, val: value) -> bool:
@@ -2693,13 +2709,13 @@ class DTypeDecimal64(DType):
 class DTypeEmpty(DType):
     # No restrictions
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeEmpty:
         t = resolver.type
-        return DTypeEmpty(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default)
+        return DTypeEmpty(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         return isinstance(val, bool)
@@ -2710,8 +2726,8 @@ class DTypeEmpty(DType):
 class DTypeEnum(DType):
     name_to_val: dict[str, int]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, name_to_val: dict[str, int]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, name_to_val: dict[str, int], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.name_to_val = name_to_val
 
     def prtyinst(self) -> str:
@@ -2720,7 +2736,7 @@ class DTypeEnum(DType):
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeEnum:
         t = resolver.type
-        return DTypeEnum(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.enum_name_to_val)
+        return DTypeEnum(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.enum_name_to_val, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         return isinstance(val, str) and val in self.name_to_val
@@ -2732,8 +2748,8 @@ class DTypeIdentityref(DType):
     identity_bases: list[DIdentity]
     identities: list[DIdentity]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, identity_bases: list[DIdentity], identities: list[DIdentity]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, identity_bases: list[DIdentity], identities: list[DIdentity], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.identity_bases = identity_bases
         self.identities = identities
 
@@ -2750,7 +2766,7 @@ class DTypeIdentityref(DType):
             identity_base = DIdentity("", "", prefix, name, [])
             identity_bases.append(identity_base)
         t = resolver.type
-        return DTypeIdentityref(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, identity_bases, [])
+        return DTypeIdentityref(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, identity_bases, [], typedefs=resolver.typedefs)
 
     def resolve_references(self, root: DRoot, spath: list[DNode], allow_failure: ?list[str]):
         resolved_identity_bases = []
@@ -2777,8 +2793,8 @@ class DTypeIdentityref(DType):
 class DTypeInstanceIdentifier(DType):
     require_instance: bool
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, require_instance: bool):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, require_instance: bool, typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.require_instance = require_instance
 
     def prtyinst(self) -> str:
@@ -2788,7 +2804,7 @@ class DTypeInstanceIdentifier(DType):
     def from_resolver(resolver: DTypeResolver) -> DTypeInstanceIdentifier:
         t = resolver.type
         _require_instance = resolver.require_instance
-        return DTypeInstanceIdentifier(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, _require_instance is not None and _require_instance)
+        return DTypeInstanceIdentifier(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, _require_instance is not None and _require_instance, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         return True # TODO
@@ -2815,14 +2831,14 @@ class DTypeInteger[T(Ord,Show)](DType):
         return []
 
 class DTypeIntegerSigned(DTypeInteger[int]):
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, ranges: ?Ranges[int]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, ranges: ?Ranges[int], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.ranges = ranges
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeIntegerSigned:
         t = resolver.type
-        return DTypeIntegerSigned(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.int_ranges)
+        return DTypeIntegerSigned(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.int_ranges, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         if isinstance(val, int):
@@ -2833,14 +2849,14 @@ class DTypeIntegerSigned(DTypeInteger[int]):
         return "DTypeIntegerSigned({self.format_common_params()}, ranges={repr(self.ranges)})"
 
 class DTypeIntegerUnsigned(DTypeInteger[u64]):
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, ranges: ?Ranges[u64]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, ranges: ?Ranges[u64], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.ranges = ranges
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeIntegerUnsigned:
         t = resolver.type
-        return DTypeIntegerUnsigned(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.u64_ranges)
+        return DTypeIntegerUnsigned(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.u64_ranges, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         if isinstance(val, u64):
@@ -2855,8 +2871,8 @@ class DTypeLeafref(DType):
     require_instance: bool # default: True
     target_type: ?DType
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, target_type: ?DType, default: ?value, path: xpath.AbsoluteLocationPath, require_instance: bool):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, target_type: ?DType, default: ?value, path: xpath.AbsoluteLocationPath, require_instance: bool, typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.path = path
         self.require_instance = require_instance
         self.target_type = target_type
@@ -2870,7 +2886,7 @@ class DTypeLeafref(DType):
             # target_type is either passed to __init__ if we're restoring an
             # already resolved leafref, or it is set in resolve_references.
             _target_type = None
-            return DTypeLeafref(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, _target_type, resolver.default, _path, _require_instance is not None and _require_instance)
+            return DTypeLeafref(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, _target_type, resolver.default, _path, _require_instance is not None and _require_instance, typedefs=resolver.typedefs)
         raise ValueError("Type {resolver.type.name}{" of base-type leafref" if resolver.type.name != "leafref" else ""} requires path restriction")
 
     def resolve_references(self, root: DRoot, spath: list[DNode], allow_failure: ?list[str]):
@@ -2934,15 +2950,15 @@ class DTypeString(DType):
     length: ?Ranges[int]
     patterns: list[YangPattern]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, length: ?Ranges[int], patterns: list[YangPattern]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, length: ?Ranges[int], patterns: list[YangPattern], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.length = length
         self.patterns = patterns
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeString:
         t = resolver.type
-        return DTypeString(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.length, resolver.patterns)
+        return DTypeString(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.length, resolver.patterns, typedefs=resolver.typedefs)
 
     def validate_value(self, val: value) -> bool:
         if isinstance(val, str):
@@ -2977,14 +2993,14 @@ class DTypeString(DType):
 class DTypeUnion(DType):
     types: list[DType]
 
-    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, types: list[DType]):
-        DType.__init__(self, name, description, reference, units, exts, builtin_type, default)
+    def __init__(self, name: str, description: ?str, reference: ?str, units: ?str, exts: list[DExt], builtin_type: str, default: ?value, types: list[DType], typedefs: list[str]=[]):
+        DType.__init__(self, name, description, reference, units, exts, builtin_type, default, typedefs)
         self.types = types
 
     @staticmethod
     def from_resolver(resolver: DTypeResolver) -> DTypeUnion:
         t = resolver.type
-        return DTypeUnion(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.alt_types)
+        return DTypeUnion(t.name, resolver.description, resolver.reference, resolver.units, [ext.to_dext() for ext in t.exts], resolver.builtin_type, resolver.default, resolver.alt_types, typedefs=resolver.typedefs)
 
     def resolve_references(self, root: DRoot, spath: list[DNode], allow_failure: ?list[str]):
         for t in self.types:
@@ -3022,6 +3038,7 @@ class DTypeResolver(object):
     description: ?str # sub-type overrides base-type
     reference: ?str # sub-type overrides base-type
     units: ?str # sub-type overrides base-type
+    typedefs: list[str] # module:name of each typedef in the base-type chain, nearest first
 
     def __init__(self, type: ResolvedType):
         self.type = type
@@ -3043,6 +3060,7 @@ class DTypeResolver(object):
         self.description = None
         self.reference = None
         self.units = None
+        self.typedefs = []
 
     @staticmethod
     def resolve(type: ResolvedType, context: DTypeContext) -> DTypeResolver:
@@ -3066,6 +3084,10 @@ class DTypeResolver(object):
             # Resolve base typedef
             base_typedef  = t.resolved_base_typedef
             if base_typedef is not None:
+                base_typedef_mod = base_typedef.mod
+                if base_typedef_mod is None:
+                    raise ValueError("Internal error: typedef {base_typedef.name} has no module")
+                self.typedefs.append("{base_typedef_mod}:{base_typedef.name}")
                 # default value
                 if base_typedef.default is not None and self.default is None:
                     self.default = base_typedef.default
