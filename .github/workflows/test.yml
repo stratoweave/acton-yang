@@ -45,14 +45,8 @@ jobs:
         with:
           repository: stratoweave/stratoweave
       - name: "Update yang library dependency"
-      # We use the commit SHA for both the main stratoweave app and gen_adata, to ensure we're getting the same Zig package hash in both
-        run: |
-          acton pkg add yang --url https://github.com/stratoweave/acton-yang/archive/${{ github.sha }}.zip
-          cd gen_adata
-          acton pkg add yang --url https://github.com/stratoweave/acton-yang/archive/${{ github.sha }}.zip
-      - name: "Regenerate StratoWeave adata"
-        run: |
-          make
-          git diff
+        run: acton pkg add yang --url https://github.com/stratoweave/acton-yang/archive/${{ github.sha }}.zip
+      - name: "Build StratoWeave"
+        run: make
       - name: "Run StratoWeave tests"
         run: acton test
