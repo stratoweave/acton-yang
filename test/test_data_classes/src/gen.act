@@ -1,5 +1,5 @@
 
-import file
+import std.build.derive as derive
 
 import yang
 import yang.schema as yschema
@@ -742,8 +742,8 @@ ys_yangrpc = r"""module yangrpc {
 }"""
 
 
-def derive_modules() -> dict[str, str]:
-    """Generate the source of the test data class modules
+def derive_modules(inputs: dict[str, derive.InputFile]) -> dict[str, str]:
+    """Generate the source of the derived modules of the test data classes
 
     Compiles the YANG models that are constants of this module, such as
     ys_foo, and returns the Acton source of the data classes that are made
@@ -751,8 +751,9 @@ def derive_modules() -> dict[str, str]:
     yang_loose_required, yang_basics, yang_keywords, yang_filter_test_oper
     and yangrpc.
 
-    The root actor of this module calls the function and writes each source
-    to a file below ../test_data_classes/src/.
+    acton build calls this function to derive those modules. The entry of
+    derived_modules in Build.act names the function and each of the
+    modules. It names no input file, so inputs is empty.
     """
     return {
         "yang_one": yang_to_act(yangs=[ys_one]),
@@ -764,14 +765,3 @@ def derive_modules() -> dict[str, str]:
         "yang_filter_test_oper": yang_to_oper_act(yangs=[ys_subs]),
         "yangrpc": yang_to_act(yangs=[ys_yangrpc])
     }
-
-
-actor main(env: Env):
-    wfcap = file.WriteFileCap(file.FileCap(env.cap))
-
-    def __startup__():
-        for name, src in derive_modules().items():
-            wf = file.WriteFile(wfcap, "../test_data_classes/src/{name}.act")
-            await async wf.write(src.encode())
-            await async wf.close()
-        env.exit(0)

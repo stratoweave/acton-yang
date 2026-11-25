@@ -24,12 +24,8 @@ test-device-mode-gen: ayangc
 test-device-mode: test-device-mode-gen
 	cd test/test_device_mode && acton test
 
-.PHONY: test-daclass-gen
-test-daclass-gen:
-	cd test/test_data_classes_gen && acton build && out/bin/gen
-
 .PHONY: test-daclass
-test-daclass: test-daclass-gen
+test-daclass:
 	cd test/test_data_classes && acton test
 
 .PHONY: test-data-source-roundtrip
@@ -44,7 +40,6 @@ test-yang-compile:
 .PHONY: test-accept
 test-accept:
 	acton test --accept
-	cd test/test_data_classes_gen && acton build && out/bin/gen
 	cd test/test_data_classes && acton test --accept
 	cd test/test_data_source_roundtrip && acton test --accept
 	$(MAKE) test-device-mode-gen
