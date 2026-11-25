@@ -1,9 +1,12 @@
 # Acton YANG
 [![REUSE Compliance Check](https://github.com/stratoweave/acton-yang/actions/workflows/reuse-compliance.yml/badge.svg)](https://github.com/stratoweave/acton-yang/actions/workflows/reuse-compliance.yml)
 
-The schema.act module, which implements the core of the YANG schema in, is
-generated from the YANG RFC 7950 by rfcgen.act. The output is concatenated with
-a manually written top half, in schema-manual.act
+The module `schema`, which implements the core of the YANG schema, is a derived
+module: it has no file under `src/`. A build calls the function
+`gen.rfcgen.derive_schema`, which generates the source from the text of YANG
+RFC 7950 in the module `gen.rfc` and puts it between the two input files
+`gen/schema-header.act` and `gen/schema-footer.act`, which are written by hand.
+The build writes the source to `out/derived/src/schema.act`.
 
 ## Compile
 

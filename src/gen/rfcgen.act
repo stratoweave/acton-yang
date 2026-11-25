@@ -8,10 +8,10 @@ by the code in this module. Have a decent amount of coffee before attempting to
 work on this.
 """
 
-import file
+import std.build.derive as derive
 import std.re
 
-import rfc
+import gen.rfc as rfc
 
 
 child_stmts = {
@@ -135,7 +135,7 @@ def parse_stmts(rfc_text: str) -> dict[str, Stmt]:
                     s.substmts[arg_name] = SubStmt(name=arg_name, section="", cardinality="1")
                 tables[stmt_name] = s
             else:
-                print("Warning: duplicate table for", stmt_name, "at line", nr)
+                raise ValueError("duplicate table for {stmt_name} at line {nr}")
 
     return tables
 
@@ -1639,35 +1639,21 @@ rfc7950bis = """
                  +--------------+---------+-------------+
 """
 
-def derive_schema(header: str, footer: str) -> str:
-    """Generate the source of the module schema
+def derive_schema(inputs: dict[str, derive.InputFile]) -> str:
+    """Generate the source of the derived module schema
 
     Generates the classes of the schema nodes, such as Module and List,
     from the tables of substatements in the text of RFC 7950, which is in
-    the module rfc, and returns the Acton source of the module schema:
-    header without its first four lines, which describe the header file
-    itself, then the generated code, then footer. header and footer are
-    the texts of the files schema-header.act and schema-footer.act, which
-    are written by hand.
+    the module gen.rfc, and returns the Acton source of the module schema:
+    the header without its first four lines, which describe the header file
+    itself, then the generated code, then the footer. The header and the
+    footer are the input files gen/schema-header.act and
+    gen/schema-footer.act, which are written by hand.
 
-    The root actor of this module calls the function and prints the source.
-    make gen writes what it prints to src/schema.act.
+    acton build calls this function to derive the module schema. The entry
+    of derived_modules in Build.act names the function and its two input
+    files. inputs holds each input file by its path from the project root.
     """
+    header = inputs["gen/schema-header.act"].read().decode()
+    footer = inputs["gen/schema-footer.act"].read().decode()
     return "\n".join(header.splitlines()[4:]) + "\n".join(gen(parse_stmts(rfc.rfc7950 + rfc7950bis))) + footer
-
-actor main(env):
-    file_cap = file.FileCap(env.cap)
-    fs = file.FS(file_cap)
-
-    def __startup__():
-        projpath = fs.exepath()[0:-len("out/bin/rfcgen")]
-
-        schema_header = file.ReadFile(
-            file.ReadFileCap(file_cap),
-            file.join_path([projpath, "schema-header.act"])).read().decode()
-        schema_footer = file.ReadFile(
-            file.ReadFileCap(file_cap),
-            file.join_path([projpath, "schema-footer.act"])).read().decode()
-
-        print(derive_schema(schema_header, schema_footer), end="")
-        env.exit(0)
