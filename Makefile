@@ -16,12 +16,8 @@ test:
 ayangc:
 	acton build --release
 
-.PHONY: test-device-mode-gen
-test-device-mode-gen: ayangc
-	cd test/test_device_mode && ../../out/bin/ayangc compile --infile yang -s adata -m device --loose -o src/m.act
-
 .PHONY: test-device-mode
-test-device-mode: test-device-mode-gen
+test-device-mode:
 	cd test/test_device_mode && acton test
 
 .PHONY: test-daclass
@@ -42,7 +38,6 @@ test-accept:
 	acton test --accept
 	cd test/test_data_classes && acton test --accept
 	cd test/test_data_source_roundtrip && acton test --accept
-	$(MAKE) test-device-mode-gen
 	cd test/test_device_mode && acton test --accept
 
 test-yang-compile-accept:

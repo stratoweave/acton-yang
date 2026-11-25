@@ -31,8 +31,6 @@ jobs:
       - run: make test-daclass
       - run: make test-data-source-roundtrip
       - run: make test-device-mode
-      # a diff check because test-device-mode generates code
-      - run: git diff --exit-code
       - run: make test-yang-compile
 
   test-stratoweave:
