@@ -1639,6 +1639,22 @@ rfc7950bis = """
                  +--------------+---------+-------------+
 """
 
+def derive_schema(header: str, footer: str) -> str:
+    """Generate the source of the module schema
+
+    Generates the classes of the schema nodes, such as Module and List,
+    from the tables of substatements in the text of RFC 7950, which is in
+    the module rfc, and returns the Acton source of the module schema:
+    header without its first four lines, which describe the header file
+    itself, then the generated code, then footer. header and footer are
+    the texts of the files schema-header.act and schema-footer.act, which
+    are written by hand.
+
+    The root actor of this module calls the function and prints the source.
+    make gen writes what it prints to src/schema.act.
+    """
+    return "\n".join(header.splitlines()[4:]) + "\n".join(gen(parse_stmts(rfc.rfc7950 + rfc7950bis))) + footer
+
 actor main(env):
     file_cap = file.FileCap(env.cap)
     fs = file.FS(file_cap)
@@ -1653,6 +1669,5 @@ actor main(env):
             file.ReadFileCap(file_cap),
             file.join_path([projpath, "schema-footer.act"])).read().decode()
 
-        yang = "\n".join(schema_header.splitlines()[4:]) + "\n".join(gen(parse_stmts(rfc.rfc7950 + rfc7950bis))) + schema_footer
-        print(yang, end="")
+        print(derive_schema(schema_header, schema_footer), end="")
         env.exit(0)
