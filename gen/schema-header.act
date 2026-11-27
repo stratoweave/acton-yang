@@ -3746,7 +3746,16 @@ class SchemaNode(object):
             for child in self.children:
                 if isinstance(child, Uses):
                     grouping = child.get_grouping(child.name, context)
+                    n_before = len(target.children)
                     grouping.expand_children(context, target, new_mod if new_mod is not None else target.mod, new_ns if new_ns is not None else target.ns, new_pfx if new_pfx is not None else target.pfx, remap_imports=remap_imports)
+                    # A feature name without prefix in a grouping refers to a
+                    # feature in the grouping's module, so add that prefix
+                    # when the grouping is used in another module
+                    grouping_prefix = grouping.get_prefix()
+                    target_prefix = new_pfx if new_pfx is not None else target.get_prefix()
+                    if grouping_prefix != target_prefix:
+                        for expanded in target.children[n_before:]:
+                            expanded.qualify_if_feature(grouping_prefix)
                     child.expand_augments(context, target, in_uses=True, remap_imports=remap_imports)
                     child.expand_refines(context, target)
                 else:
@@ -3924,6 +3933,12 @@ class SchemaNode(object):
         """Remaps prefix references (in paths, defaults, ...) to true module prefix.
         """
         raise NotImplementedError("SchemaNode.remap_prefix_references")
+
+    def qualify_if_feature(self, prefix: str) -> None:
+        """Add prefix to the feature names without prefix in the if-feature
+        expressions of this node and the nodes under it
+        """
+        pass
 
     def print_tree(self, include_grouping=False) -> str:
         r"""Print the tree representation for this schema node

@@ -302,6 +302,22 @@ def is_derived_from(identity: DIdentity, bases: list[DIdentity]) -> bool:
     return True
 
 
+def qualify_if_feature_expr(expr: str, prefix: str) -> str:
+    """Add prefix to the feature names without prefix in an if-feature
+    expression
+
+    Example: "a and (b:c or not d)" -> "p:a and (b:c or not p:d)"
+    """
+    tokens = expr.replace("(", " ( ").replace(")", " ) ").split()
+    res = []
+    for token in tokens:
+        if token in ["and", "or", "not", "(", ")"] or ":" in token:
+            res.append(token)
+        else:
+            res.append(prefix + ":" + token)
+    return " ".join(res).replace("( ", "(").replace(" )", ")")
+
+
 def _is_prefix_char(c: str) -> bool:
     return c.isalnum() or c in "_-."
 

@@ -1031,6 +1031,69 @@ def _test_local_typedef_in_grouping_from_other_module():
     testing.error("module b not found")
 
 
+def _test_if_feature_in_grouping_from_other_module():
+    """A feature name without prefix in a grouping refers to the grouping's
+    module, so it gets that prefix when the grouping is used in another
+    module"""
+    g = r"""module g {
+  yang-version "1.1";
+  namespace "http://example.com/g";
+  prefix "g";
+  feature f1;
+  feature f2;
+  grouping gg {
+    leaf a {
+      if-feature f1;
+      type string;
+    }
+    container c {
+      if-feature "f1 and (f2 or not f1)";
+      leaf b {
+        type string;
+      }
+    }
+  }
+}"""
+    n = r"""module n {
+  yang-version "1.1";
+  namespace "http://example.com/n";
+  prefix "n";
+  import g {
+    prefix "g";
+  }
+  feature nf;
+  grouping local {
+    leaf l {
+      if-feature nf;
+      type string;
+    }
+  }
+  container top {
+    uses g:gg {
+      augment "c" {
+        leaf aug {
+          if-feature nf;
+          type string;
+        }
+      }
+    }
+    uses local;
+  }
+  uses g:gg;
+}"""
+    testing.assertEqual(yschema.qualify_if_feature_expr("a and (b:c or not d)", "p"), "p:a and (b:c or not p:d)")
+    for m in yang.compile_modules(yang.parse_sources([g, n])):
+        if m.name == "n":
+            out = m.to_statement().pryang()
+            testing.assertEqual(out.count('if-feature "g:f1";'), 2, out)
+            testing.assertEqual(out.count('if-feature "g:f1 and (g:f2 or not g:f1)";'), 2, out)
+            # The augment in uses and the local grouping, used and as
+            # defined, are from n
+            testing.assertEqual(out.count('if-feature "nf";'), 3, out)
+            return
+    testing.error("module n not found")
+
+
 def _test_remap_path_prefix():
     testing.assertEqual(yschema.remap_path_prefix("/a:x/a:y/z", "a", "b"), "/b:x/b:y/z")
     # Prefixes in predicates and after a parenthesis

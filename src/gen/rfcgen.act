@@ -1488,6 +1488,24 @@ def gen(stmts: dict[str, Stmt]) -> list[str]:
 
             res.append("")
 
+        # -- qualify_if_feature
+        if "qualify_if_feature" not in manual_methods:
+            if_feature_attr = ""
+            for substmt in stmt.substmts.values():
+                if substmt.name == "if-feature":
+                    if_feature_attr = _attr_name(substmt.name)
+            if if_feature_attr != "" or have_children:
+                res.append("    def qualify_if_feature(self, prefix: str) -> None:")
+                res.append('        """Add prefix to the feature names without prefix in the if-feature')
+                res.append('        expressions of this node and the nodes under it')
+                res.append('        """')
+                if if_feature_attr != "":
+                    res.append("        self.{if_feature_attr} = [qualify_if_feature_expr(f, prefix) for f in self.{if_feature_attr}]")
+                if have_children:
+                    res.append("        for child in self.children:")
+                    res.append("            child.qualify_if_feature(prefix)")
+                res.append("")
+
         res.append("    def __str__(self):")
         strret = ""
         if arg_name is not None:
