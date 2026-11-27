@@ -1,0 +1,463 @@
+"""Print compiled Module nodes as YANG source, one module each"""
+
+import testing
+
+import lib as yang
+import schema as yschema
+from transform_remove_status import is_data_node, node_name, remove_status_modules
+
+
+# The arguments of these statements are text, not names, so we do not look
+# for prefixes in them
+_TEXT_KEYWORDS = ["contact", "description", "error-app-tag", "error-message",
+                  "namespace", "organization", "pattern", "presence",
+                  "reference", "revision-date", "units"]
+
+
+def _is_name_char(c: str) -> bool:
+    return c.isalnum() or c in "_-."
+
+
+def _arg_prefixes(arg: str) -> list[str]:
+    """Return the words in arg that are followed by a colon"""
+    res = []
+    if ":" in arg:
+        parts = arg.split(":")
+        for part in parts[:-1]:
+            i = len(part)
+            while i > 0 and _is_name_char(part[i-1]):
+                i -= 1
+            if i < len(part):
+                res.append(part[i:])
+    return res
+
+
+mut def _scan_prefixes(stmt: yschema.Statement, found: dict[str, bool]) -> None:
+    """Add the prefixes stmt and its substatements use to found"""
+    stmt_prefix = stmt.prefix
+    arg = stmt.arg
+    if stmt_prefix is not None:
+        # An extension statement. Its argument can be any text, so we do not
+        # look for prefixes in it.
+        found[stmt_prefix] = True
+    elif arg is not None and stmt.kw not in _TEXT_KEYWORDS:
+        for word in _arg_prefixes(arg):
+            found[word] = True
+    for sub in stmt.substatements:
+        _scan_prefixes(sub, found)
+
+
+def _arg(stmt: yschema.Statement) -> str:
+    arg = stmt.arg
+    if arg is not None:
+        return arg
+    return ""
+
+
+def _source_module(stmt: yschema.Statement) -> (name: str, aliases: dict[str, str]):
+    """Return the module a parsed module or submodule belongs to, and its
+    prefixes: the module's own and those of its imports
+    """
+    name = ""
+    aliases: dict[str, str] = {}
+    for sub in stmt.substatements:
+        if sub.kw == "import":
+            for isub in sub.substatements:
+                if isub.kw == "prefix":
+                    aliases[_arg(isub)] = _arg(sub)
+    if stmt.kw == "module":
+        name = _arg(stmt)
+        for sub in stmt.substatements:
+            if sub.kw == "prefix":
+                aliases[_arg(sub)] = name
+    elif stmt.kw == "submodule":
+        for sub in stmt.substatements:
+            if sub.kw == "belongs-to":
+                name = _arg(sub)
+                for bsub in sub.substatements:
+                    if bsub.kw == "prefix":
+                        aliases[_arg(bsub)] = name
+    return (name=name, aliases=aliases)
+
+
+def _find_child(node: yschema.SchemaNode, name: str, module: str) -> ?yschema.SchemaNode:
+    """Return the data node, choice or case child of node with this name and
+    module
+    """
+    if isinstance(node, yschema.SchemaNodeInner):
+        for child in node.children:
+            if is_data_node(child) or isinstance(child, yschema.Choice) or isinstance(child, yschema.Case):
+                if node_name(child) == name and child.get_module_name() == module:
+                    return child
+    return None
+
+
+mut def modules_to_yang(modules: list[yschema.Module], sources: list[yschema.Statement]) -> (modules: list[(name: str, yang: str)], report: list[str]):
+    """Print compiled Module nodes as YANG source, one module each
+
+    modules are the Module nodes from yang.compile_modules(), possibly with
+    nodes removed. sources are the parsed statements of the same modules and
+    their submodules, as from yang.parse_statements(). We take the deviation
+    statements from there, because a compiled Module only keeps the target of
+    each deviation.
+
+    In the compiled modules the uses are expanded and the augments applied,
+    so a node from an augment sits in the tree of the module it augments. We
+    print each node in its own module: when a node is from another module
+    than its parent, it moves to an augment statement in its own module, with
+    the parent as the target.
+
+    Each module keeps its name, namespace, prefix, imports, revisions,
+    features, identities, typedefs and extensions. Groupings, augments and
+    includes are left out: the groupings are expanded where they were used,
+    the augments are recreated as above and the submodules are merged into
+    their module. A deviation is kept as written if its target still exists.
+
+    The compiled tree uses each module's own prefix to refer to it, so each
+    import gets the imported module's own prefix, and a module gets a new
+    import for each module whose prefix it now uses but did not import, for
+    example from a grouping in another module.
+
+    This modifies modules. Returns the YANG source per module and a report of
+    what was left out or might not work.
+    """
+    report = []
+    by_name: dict[str, yschema.Module] = {}
+    own_prefix: dict[str, str] = {}
+    prefix_module: dict[str, str] = {}
+    for m in modules:
+        by_name[m.name] = m
+        own_prefix[m.name] = m.prefix
+        prefix_module[m.prefix] = m.name
+
+    def find_target(target: str, aliases: dict[str, str], home: str) -> bool:
+        """Return True if the schema node with path target exists"""
+        parts = [p for p in target.split("/") if p != ""]
+        modules = []
+        names = []
+        for part in parts:
+            prefix, name = yschema.split_prefix_name(part)
+            if prefix is not None:
+                if prefix not in aliases:
+                    return False
+                modules.append(aliases[prefix])
+            else:
+                modules.append(home)
+            names.append(name)
+        if len(parts) == 0 or modules[0] not in by_name:
+            return False
+        node: yschema.SchemaNode = by_name[modules[0]]
+        i = 0
+        while i < len(parts):
+            found = _find_child(node, names[i], modules[i])
+            if found is not None:
+                # A data node directly under a choice is a shorthand case,
+                # which the path names twice: once for the case and once for
+                # the node
+                if isinstance(node, yschema.Choice) and not isinstance(found, yschema.Case) and i + 1 < len(parts) and names[i + 1] == names[i]:
+                    i += 1
+                node = found
+            else:
+                return False
+            i += 1
+        return True
+
+    # The deviations to keep, per module. Look them up before we move the
+    # augmented nodes out of the tree.
+    deviations: dict[str, list[yschema.Statement]] = {}
+    for src in sources:
+        smod = _source_module(src)
+        for sub in src.substatements:
+            if sub.kw == "deviation":
+                target = _arg(sub)
+                if find_target(target, smod.aliases, smod.name):
+                    if smod.name not in deviations:
+                        deviations[smod.name] = []
+                    deviations[smod.name].append(sub)
+                else:
+                    report.append("{smod.name}: left out deviation {target}, the target no longer exists")
+
+    # Move each node that is from another module than its parent to an
+    # augment in its own module. aug_targets has the augment targets per
+    # module, aug_nodes the nodes per "module target".
+    aug_targets: dict[str, list[str]] = {}
+    aug_nodes: dict[str, list[yschema.SchemaNode]] = {}
+
+    mut def add_augment(mod: str, target: str, node: yschema.SchemaNode) -> None:
+        key = "{mod} {target}"
+        if key not in aug_nodes:
+            aug_nodes[key] = []
+            if mod not in aug_targets:
+                aug_targets[mod] = []
+            aug_targets[mod].append(target)
+        aug_nodes[key].append(node)
+
+    mut def split(node: yschema.SchemaNode, path: list[str], home: str) -> None:
+        if isinstance(node, yschema.SchemaNodeInner):
+            keep = []
+            for child in node.children:
+                if is_data_node(child) or isinstance(child, yschema.Choice) or isinstance(child, yschema.Case):
+                    child_mod = child.get_module_name()
+                    step = "{child.get_prefix()}:{node_name(child)}"
+                    child_path = path + [step]
+                    if isinstance(node, yschema.Choice) and not isinstance(child, yschema.Case):
+                        # A shorthand case, named like the node
+                        child_path = path + [step, step]
+                    if child_mod == home:
+                        keep.append(child)
+                    elif len(path) == 0:
+                        report.append("{child_mod}: left out top-level node {node_name(child)} in the tree of {home}")
+                    else:
+                        add_augment(child_mod, "/" + "/".join(path), child)
+                    split(child, child_path, child_mod)
+                elif not isinstance(child, yschema.Grouping):
+                    keep.append(child)
+            node.children = keep
+
+    for m in modules:
+        split(m, [], m.name)
+
+    def import_closure(name: str) -> list[str]:
+        """Return the modules that name imports, directly or not"""
+        seen = []
+        todo = [name]
+        while len(todo) > 0:
+            current = todo.pop()
+            if current in by_name:
+                for imp in by_name[current].import:
+                    if imp.module not in seen:
+                        seen.append(imp.module)
+                        todo.append(imp.module)
+        return seen
+
+    result = []
+    for m in modules:
+        m.augment = []
+        m.include = []
+        m.deviation = []
+        for imp in m.import:
+            if imp.module in own_prefix:
+                imp.prefix = own_prefix[imp.module]
+        stmt = m.to_statement()
+        if m.name in aug_targets:
+            for target in aug_targets[m.name]:
+                aug = yschema.Statement("augment", target)
+                for node in aug_nodes["{m.name} {target}"]:
+                    aug.substatements.append(node.to_statement())
+                stmt.substatements.append(aug)
+        if m.name in deviations:
+            for dev in deviations[m.name]:
+                stmt.substatements.append(dev)
+
+        # Import the modules whose prefix we use but do not import
+        found: dict[str, bool] = {}
+        _scan_prefixes(stmt, found)
+        imported = [imp.module for imp in m.import] + [m.name]
+        new_imports = []
+        for prefix in found.keys():
+            if prefix in prefix_module:
+                mod = prefix_module[prefix]
+                if mod not in imported and mod not in new_imports:
+                    new_imports.append(mod)
+        if len(new_imports) > 0:
+            closure = import_closure(m.name)
+            idx = 0
+            for i, sub in enumerate(stmt.substatements):
+                if sub.kw in ["yang-version", "namespace", "prefix", "import"]:
+                    idx = i + 1
+            for mod in sorted(new_imports):
+                if mod not in closure:
+                    report.append("{m.name}: added import of {mod}, which {m.name} did not import before, not even indirectly")
+                imp_stmt = yschema.Statement("import", mod)
+                imp_stmt.substatements.append(yschema.Statement("prefix", own_prefix[mod]))
+                stmt.substatements.insert(idx, imp_stmt)
+                idx += 1
+
+        result.append((name=m.name, yang=stmt.pryang()))
+    return (modules=result, report=report)
+
+
+_test_base = r"""module base {
+  yang-version 1.1;
+  namespace "http://example.com/base";
+  prefix b;
+
+  import types {
+    prefix t;
+  }
+
+  grouping g {
+    leaf g-current {
+      type t:name;
+    }
+    leaf g-old {
+      status deprecated;
+      type string;
+    }
+  }
+
+  container c {
+    leaf current {
+      type string;
+    }
+    leaf old {
+      status deprecated;
+      type string;
+    }
+    uses g;
+    choice ch {
+      case old-case {
+        status deprecated;
+        leaf in-old-case {
+          type string;
+        }
+      }
+      case current-case {
+        leaf in-current-case {
+          type string;
+        }
+      }
+    }
+  }
+
+  leaf ref-in-old-case {
+    type leafref {
+      path "/c/in-old-case";
+    }
+  }
+}
+"""
+
+_test_types = r"""module types {
+  yang-version 1.1;
+  namespace "http://example.com/types";
+  prefix t;
+
+  typedef name {
+    type string;
+  }
+}
+"""
+
+_test_ext = r"""module ext {
+  yang-version 1.1;
+  namespace "http://example.com/ext";
+  prefix e;
+
+  import base {
+    prefix base;
+  }
+
+  augment "/base:c" {
+    leaf aug-current {
+      type string;
+    }
+    container aug-c {
+      leaf x {
+        type string;
+      }
+    }
+    leaf aug-old {
+      status deprecated;
+      type string;
+    }
+  }
+
+  augment "/base:c/base:ch" {
+    case ext-case {
+      leaf in-ext-case {
+        type string;
+      }
+    }
+  }
+}
+"""
+
+_test_dev = r"""module dev {
+  yang-version 1.1;
+  namespace "http://example.com/dev";
+  prefix d;
+
+  import base {
+    prefix b;
+  }
+
+  deviation "/b:c/b:current" {
+    deviate not-supported;
+  }
+
+  deviation "/b:c/b:old" {
+    deviate not-supported;
+  }
+}
+"""
+
+_test_sources = [_test_base, _test_types, _test_ext, _test_dev]
+
+
+def _print_test_modules(remove: bool) -> dict[str, str]:
+    modules = yang.compile_modules(yang.parse_sources(_test_sources))
+    if remove:
+        remove_status_modules(modules)
+    printed = modules_to_yang(modules, yang.parse_statements(_test_sources))
+    res = {}
+    for m in printed.modules:
+        res[m.name] = m.yang
+    return res
+
+
+def _test_arg_prefixes():
+    testing.assertEqual(_arg_prefixes("/ios:native/ios-bgp:router/x"), ["ios", "ios-bgp"])
+    testing.assertEqual(_arg_prefixes("string"), [])
+    testing.assertEqual(_arg_prefixes("../a:b = 'c'"), ["a"])
+
+
+def _test_print_modules():
+    """Print the modules without removing anything"""
+    printed = _print_test_modules(False)
+    testing.assertEqual(sorted(printed.keys()), ["base", "dev", "ext", "types"])
+    base = printed["base"]
+    # The grouping is expanded, so it is gone, as are the augmented nodes
+    testing.assertTrue("grouping" not in base, base)
+    testing.assertTrue("leaf g-current" in base, base)
+    testing.assertTrue("type t:name" in base, base)
+    testing.assertTrue("aug-current" not in base, base)
+    testing.assertTrue("ext-case" not in base, base)
+    ext = printed["ext"]
+    testing.assertTrue('augment "/b:c" {{' in ext, ext)
+    testing.assertTrue('augment "/b:c/b:ch" {{' in ext, ext)
+    testing.assertTrue("leaf aug-old" in ext, ext)
+    # ext imports base as base, which we change to its own prefix b
+    testing.assertTrue("import base {{\n    prefix \"b\";\n  }}" in ext, ext)
+    dev = printed["dev"]
+    testing.assertTrue('deviation "/b:c/b:current"' in dev, dev)
+    testing.assertTrue('deviation "/b:c/b:old"' in dev, dev)
+
+
+def _test_print_modules_removed():
+    """Remove the deprecated nodes, then print the modules"""
+    printed = _print_test_modules(True)
+    base = printed["base"]
+    testing.assertTrue("leaf current" in base, base)
+    testing.assertTrue("leaf old" not in base, base)
+    testing.assertTrue("g-old" not in base, base)
+    testing.assertTrue("old-case" not in base, base)
+    testing.assertTrue("case current-case" in base, base)
+    # Its leafref pointed into the deprecated case
+    testing.assertTrue("ref-in-old-case" not in base, base)
+    ext = printed["ext"]
+    testing.assertTrue("leaf aug-current" in ext, ext)
+    testing.assertTrue("aug-old" not in ext, ext)
+    testing.assertTrue("case ext-case" in ext, ext)
+    dev = printed["dev"]
+    testing.assertTrue('deviation "/b:c/b:current"' in dev, dev)
+    testing.assertTrue('deviation "/b:c/b:old"' not in dev, dev)
+
+
+def _test_printed_modules_compile():
+    """The printed modules compile to the same tree as the pruned modules"""
+    modules = yang.compile_modules(yang.parse_sources(_test_sources))
+    remove_status_modules(modules)
+    expected = yang.compile_to_droot(yang.compile_to_dmodules(modules)).print_tree()
+    printed = modules_to_yang(modules, yang.parse_statements(_test_sources))
+    testing.assertEqual(yang.compile([m.yang for m in printed.modules]).print_tree(), expected)

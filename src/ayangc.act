@@ -9,6 +9,7 @@ import parser as yparser
 import schema as yschema
 import transform_unions
 import transform_explicit_cases
+import print_modules
 import transform_remove_status
 
 
@@ -99,10 +100,12 @@ proc def cmd_compile(env, file_cap, args):
     - adata: Generate Acton data classes
     - schema-tree: Render SchemaNode tree (with partial compilation, no type resolution)
     - dnode-tree: Render DNode tree (fully compiled, data nodes only)
+    - yang: Print the compiled modules as YANG, one file per module in the
+      output directory, see print_modules
 
     Files can be excluded using --exclude patterns that use glob syntax.
     --remove-status removes the nodes with the given status(es) from the
-    compiled DNode tree, see transform_remove_status.
+    compiled tree, see transform_remove_status.
     """
     infiles = args.get_strlist("infile")
     loose = args.get_bool("loose")
@@ -177,7 +180,8 @@ proc def cmd_compile(env, file_cap, args):
 
     mut def remove_status(root: yschema.DRoot) -> None:
         if len(remove_statuses) > 0:
-            transform_remove_status.remove_status(root, remove_statuses)
+            for line in transform_remove_status.remove_status(root, remove_statuses):
+                print("Removing {line}", err=True)
 
     try:
         sw = time.Stopwatch()
@@ -197,6 +201,40 @@ proc def cmd_compile(env, file_cap, args):
             print("Compiled {len(yang_sources)} YANG modules in {t1.to_float()}s", err=True)
             if want_output:
                 stage_output = "\n".join([m.print_tree() for m in modules])
+        elif stage == "yang":
+            # Print the compiled modules back to YANG, one file per module in
+            # the output directory
+            if outfile == "" or outfile == "-":
+                print("Error: --stage yang needs an output directory, -o DIR", err=True)
+                env.exit(1)
+            modules = yang.compile_modules(yang.parse_sources(yang_sources, strict_quoting=strict_quoting))
+            print("Compiled modules in {sw.elapsed().to_float()}s", err=True)
+            if len(remove_statuses) > 0:
+                for line in transform_remove_status.remove_status_modules(modules, remove_statuses):
+                    print("Removing {line}", err=True)
+                print("Removed nodes in {sw.elapsed().to_float()}s", err=True)
+            sources = yang.parse_statements(yang_sources, strict_quoting=strict_quoting)
+            print("Parsed statements in {sw.elapsed().to_float()}s", err=True)
+            printed = print_modules.modules_to_yang(modules, sources)
+            for line in printed.report:
+                print(line, err=True)
+            t1 = sw.elapsed()
+            print("Compiled and printed {len(printed.modules)} YANG modules in {t1.to_float()}s", err=True)
+            try:
+                await async file_fs.mkdir(outfile)
+            except OSError:
+                pass
+            wfc = file.WriteFileCap(file_cap)
+            for m in printed.modules:
+                filename = file.join_path([outfile, m.name + ".yang"])
+                try:
+                    wf = file.WriteFile(wfc, filename)
+                    await async wf.write(m.yang.encode())
+                    await async wf.close()
+                except OSError as e:
+                    print("Error writing file {filename}: {e}", err=True)
+                    env.exit(1)
+            print("Wrote {len(printed.modules)} modules to {outfile}", err=True)
         elif stage == "dnode-tree":
             # For dnode tree, use full compilation
             root = yang.compile(yang_sources, strict_quoting=strict_quoting)
@@ -301,7 +339,7 @@ actor main(env):
         compile_cmd.add_bool("loose", "generate loose validation mode classes", short="l")
         compile_cmd.add_option("mode", "str", default="full", help="adata generation mode: 'full' (default) or 'device' (drop from_gdata/to_gdata/copy for a structure-only on-device class shape, loose validation)", short="m")
         compile_cmd.add_option("exclude", "strlist", "*", [], "glob pattern(s) to exclude files", short="e")
-        compile_cmd.add_option("stage", "str", default="", help="compile stage (adata, dnode-src, schema-tree, dnode-tree, statement, default full compile only)", short="s")
+        compile_cmd.add_option("stage", "str", default="", help="compile stage (adata, dnode-src, schema-tree, dnode-tree, statement, yang, default full compile only)", short="s")
         compile_cmd.add_option("output", "str", default="", help="write stage output to file (use '-' for stdout)", short="o")
         compile_cmd.add_bool("no-strict-quoting", "disable strict quoting enforcement (enabled by default)")
         compile_cmd.add_option("remove-status", "strlist", "*", [], "remove the nodes with this status (e.g. deprecated) from the compiled tree")
