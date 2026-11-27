@@ -1512,6 +1512,25 @@ def gen(stmts: dict[str, Stmt]) -> list[str]:
                     res.append("            child.qualify_if_feature(prefix)")
                 res.append("")
 
+        # -- add_inherited_conditions
+        # The when and if-feature statements of a uses or augment statement
+        # apply to the top-level nodes it adds. The context node of a when
+        # statement on a data node is the node itself, but on choice and case
+        # it is the closest ancestor data node, like for uses and augment.
+        if stmt_name in {"container", "leaf", "leaf-list", "list", "anydata", "anyxml", "choice", "case", "action", "notification"}:
+            res.append("    def add_inherited_conditions(self, when: ?str, data_when: ?str, if_feature: list[str]) -> None:")
+            res.append('        """Add the when and if-feature statements of the uses or augment')
+            res.append('        statement that added this node')
+            res.append("")
+            res.append("        data_when is when rewritten for the node itself as context node.")
+            res.append('        """')
+            if "when" in stmt.substmts:
+                new_when = "when" if stmt_name in {"choice", "case"} else "data_when"
+                res.append("        if {new_when} is not None:")
+                res.append("            self.when = and_when({new_when}, self.when)")
+            res.append("        self.if_feature = self.if_feature + if_feature")
+            res.append("")
+
         res.append("    def __str__(self):")
         strret = ""
         if arg_name is not None:

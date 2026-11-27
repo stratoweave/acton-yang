@@ -31,11 +31,11 @@ DMust(condition='string-length(.) > 5', description='Sub-leaf must be longer tha
         DLeaf(module='main-module', namespace='http://example.com/main', prefix='main', name='sub-value', config=True, is_key=False, mandatory=False, type=DTypeString(name='string', description=None, reference=None, units=None, exts=[], builtin_type='string', default=None, length=None, patterns=[]), adata_name='sub_value'),
         DLeaf(module='main-module', namespace='http://example.com/main', prefix='main', name='ref-to-main', config=True, is_key=False, mandatory=False, type=DTypeLeafref(name='leafref', description=None, reference=None, units=None, exts=[], builtin_type='leafref', default=None, path=yxpath.AbsoluteLocationPath([yxpath.NodeTestStep('main', 'main-container', []), yxpath.NodeTestStep('main', 'main-leaf', [])]), require_instance=False, target_type=DTypeString(name='string', description=None, reference=None, units=None, exts=[], builtin_type='string', default=None, length=None, patterns=[])), adata_name='ref_to_main')
     ]),
-    DContainer(module='main-module', namespace='http://example.com/main', prefix='main', name='group-container', config=True, presence=False, adata_name='group_container', children=[
+    DContainer(module='main-module', namespace='http://example.com/main', prefix='main', name='group-container', config=True, presence=False, when="../main:main-leaf = 'use-group'", adata_name='group_container', children=[
         DLeaf(module='main-module', namespace='http://example.com/main', prefix='main', name='group-leaf', config=True, default='refined-default', is_key=False, mandatory=False, must=[
 DMust(condition='string-length(.) > 3', description=None, error_app_tag=None, error_message=None, reference=None)
             ], type=DTypeString(name='string', description=None, reference=None, units=None, exts=[], builtin_type='string', default=None, length=None, patterns=[]), adata_name='group_leaf'),
-        DLeaf(module='main-module', namespace='http://example.com/main', prefix='main', name='augmented-in-group', config=True, is_key=False, mandatory=False, type=DTypeString(name='string', description=None, reference=None, units=None, exts=[], builtin_type='string', default=None, length=None, patterns=[]), adata_name='augmented_in_group')
+        DLeaf(module='main-module', namespace='http://example.com/main', prefix='main', name='augmented-in-group', config=True, is_key=False, mandatory=False, type=DTypeString(name='string', description=None, reference=None, units=None, exts=[], builtin_type='string', default=None, length=None, patterns=[]), when='../../main:main-leaf', adata_name='augmented_in_group')
     ])
 ])
 

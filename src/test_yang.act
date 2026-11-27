@@ -1171,6 +1171,110 @@ def _test_refine_applies_to_one_uses():
     testing.assertEqual(defaults.get("c3"), [])
 
 
+def _test_shift_xpath_context():
+    shift = yschema.shift_xpath_context
+    testing.assertEqual(shift("ios-isis:network/ios-isis:point-to-point = 'false'"),
+                        "../ios-isis:network/ios-isis:point-to-point = 'false'")
+    testing.assertEqual(shift("count(../../mdt-receivers) = 0"), "count(../../../mdt-receivers) = 0")
+    testing.assertEqual(shift("not(../x) and /a:top/b"), "not(../../x) and /a:top/b")
+    testing.assertEqual(shift("../type = current()/../x"), "../../type = current()/../../x")
+    testing.assertEqual(shift("derived-from-or-self(../a:type, 'a:eth')"), "derived-from-or-self(../../a:type, 'a:eth')")
+    # Paths in predicates are relative to the step, but current() is not
+    testing.assertEqual(shift("x[name = current()/y]/z"), "../x[name = current()/../y]/z")
+    testing.assertEqual(shift(". = 'a'"), ".. = 'a'")
+    testing.assertEqual(shift("./a"), "../a")
+    # Operator names and * after a value, name tests otherwise
+    testing.assertEqual(shift("a * 2 > b div 3 or c"), "../a * 2 > ../b div 3 or ../c")
+    testing.assertEqual(shift("not(a and b)"), "not(../a and ../b)")
+    testing.assertEqual(shift("a | b"), "../a | ../b")
+    testing.assertEqual(shift("parent::* and *"), "../parent::* and ../*")
+    testing.assertEqual(shift("a-b != -1"), "../a-b != -1")
+    testing.assertEqual(shift("'a and b' = c"), "'a and b' = ../c")
+    testing.assertEqual(shift("true() and $v = node()"), "true() and $v = ../node()")
+
+
+def _test_when_and_if_feature_on_uses_and_augment():
+    """The when and if-feature statements of a uses or augment statement apply
+    to the nodes it adds"""
+    m = r"""module m {
+  yang-version "1.1";
+  namespace "http://example.com/m";
+  prefix "m";
+  feature f;
+  grouping g {
+    leaf a {
+      type string;
+    }
+    container c {
+      when "x";
+    }
+    choice ch {
+      leaf l {
+        type string;
+      }
+    }
+  }
+  container top {
+    leaf x {
+      type string;
+    }
+    uses g {
+      when "x = 'on'";
+      if-feature f;
+    }
+  }
+  augment "/top" {
+    when "x = 'aug'";
+    if-feature f;
+    leaf b {
+      type string;
+    }
+  }
+}"""
+    n = r"""module n {
+  yang-version "1.1";
+  namespace "http://example.com/n";
+  prefix "n";
+  import m {
+    prefix "mm";
+  }
+  augment "/mm:top" {
+    when "mm:x = 'n'";
+    leaf nb {
+      type string;
+    }
+  }
+}"""
+    whens: dict[str, ?str] = {}
+    features: dict[str, list[str]] = {}
+    for mod in yang.compile_modules(yang.parse_sources([m, n])):
+        for top in mod.children:
+            if isinstance(top, yschema.Container) and top.name == "top":
+                for c in top.children:
+                    if isinstance(c, yschema.Leaf):
+                        whens[c.name] = c.when
+                        features[c.name] = c.if_feature
+                    elif isinstance(c, yschema.Container):
+                        whens[c.name] = c.when
+                        features[c.name] = c.if_feature
+                    elif isinstance(c, yschema.Choice):
+                        whens[c.name] = c.when
+                        features[c.name] = c.if_feature
+    testing.assertTrue("x" in whens and whens["x"] is None)
+    testing.assertEqual(whens.get("a"), "../x = 'on'")
+    testing.assertEqual(whens.get("c"), "(../x = 'on') and (x)")
+    # The context of when on a choice is its closest ancestor data node
+    testing.assertEqual(whens.get("ch"), "x = 'on'")
+    testing.assertEqual(whens.get("b"), "../x = 'aug'")
+    testing.assertEqual(whens.get("nb"), "../m:x = 'n'")
+    testing.assertEqual(features.get("x"), [])
+    testing.assertEqual(features.get("a"), ["f"])
+    testing.assertEqual(features.get("c"), ["f"])
+    testing.assertEqual(features.get("ch"), ["f"])
+    testing.assertEqual(features.get("b"), ["f"])
+    testing.assertEqual(features.get("nb"), [])
+
+
 def _test_remap_path_prefix():
     testing.assertEqual(yschema.remap_path_prefix("/a:x/a:y/z", "a", "b"), "/b:x/b:y/z")
     # Prefixes in predicates and after a parenthesis
