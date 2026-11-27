@@ -1,0 +1,267 @@
+import testing
+
+import lib as yang
+import schema as yschema
+
+
+def get_status(node: yschema.DNode) -> ?str:
+    """Return the status of a schema node, None if it has no status"""
+    if isinstance(node, yschema.DNodeLeaf):
+        return node.status
+    elif isinstance(node, yschema.DContainer):
+        return node.status
+    elif isinstance(node, yschema.DList):
+        return node.status
+    elif isinstance(node, yschema.DAction):
+        return node.status
+    elif isinstance(node, yschema.DRpc):
+        return node.status
+    elif isinstance(node, yschema.DNotification):
+        return node.status
+    elif isinstance(node, yschema.DAnydata):
+        return node.status
+    elif isinstance(node, yschema.DAnyxml):
+        return node.status
+    return None
+
+
+mut def remove_status(node: yschema.DNode, statuses: list[str]=["deprecated"]) -> None:
+    """Remove the nodes with a given status from a compiled schema tree
+
+    This modifies the schema in place. node must be the DRoot of a compiled
+    schema, as returned by yang.compile(). Groupings, uses and augments are
+    already expanded there, so a deprecated node in a grouping is removed
+    from every place the grouping is used.
+
+    Nodes whose status is in statuses (default "deprecated") are removed
+    along with their children. That can leave other nodes referring to a node
+    that no longer exists, so we also remove:
+    - leaf and leaf-list nodes with a leafref path that no longer resolves
+    - list nodes whose key leaf has been removed
+
+    Removing those can break further leafrefs, so we repeat until nothing more
+    is removed. must and when expressions are not checked.
+    """
+    if isinstance(node, yschema.DRoot):
+        _remove_status(node, statuses)
+    else:
+        raise ValueError("remove_status() needs the DRoot of a compiled schema")
+
+
+mut def _remove_status(root: yschema.DRoot, statuses: list[str]) -> None:
+
+    mut def remove_nodes(node: yschema.DNode, path: list[yschema.DNode]) -> None:
+        """Remove the nodes with a matching status"""
+        if isinstance(node, yschema.DNodeInner):
+            new_path = path + [node]
+            keep = []
+            for child in node.children:
+                status = get_status(child)
+                if status is not None and status in statuses:
+                    print("Removing {yschema.get_path(new_path + [child])} (status {status})", err=True)
+                else:
+                    remove_nodes(child, new_path)
+                    keep.append(child)
+            node.children = keep
+
+    mut def broken_reference(node: yschema.DNode, path: list[yschema.DNode]) -> ?str:
+        """Return why node refers to a node that no longer exists, else None"""
+        if isinstance(node, yschema.DNodeLeaf):
+            # This is the same leafref resolution that compile does
+            try:
+                node.resolve_references(root, path, None)
+            except ValueError as ex:
+                return ex.error_message
+        elif isinstance(node, yschema.DList):
+            # Skip the empty names we get from 'key "a  b"' (two spaces)
+            for key in [k for k in node.key if k != ""]:
+                found = False
+                for child in node.children:
+                    if isinstance(child, yschema.DNodeLeaf) and child.name == key:
+                        found = True
+                if not found:
+                    return "key leaf {key} was removed"
+        return None
+
+    mut def remove_broken(node: yschema.DNode, path: list[yschema.DNode]) -> int:
+        """Remove the nodes with a broken reference, return how many"""
+        removed = 0
+        if isinstance(node, yschema.DNodeInner):
+            new_path = path + [node]
+            keep = []
+            for child in node.children:
+                reason = broken_reference(child, new_path)
+                if reason is not None:
+                    print("Removing {yschema.get_path(new_path + [child])} ({reason})", err=True)
+                    removed += 1
+                else:
+                    keep.append(child)
+            node.children = keep
+            for child in keep:
+                removed += remove_broken(child, new_path)
+        return removed
+
+    remove_nodes(root, [])
+    while remove_broken(root, []) > 0:
+        pass
+
+    # The RPCs are both in root.children and root.rpcs
+    rpcs = []
+    for child in root.children:
+        if isinstance(child, yschema.DRpc):
+            rpcs.append(child)
+    root.rpcs = rpcs
+
+
+_test_base = r"""module base {
+  yang-version "1.1";
+  namespace "http://example.com/base";
+  prefix "b";
+
+  grouping g {
+    leaf g-current {
+      type string;
+    }
+    leaf g-old {
+      status deprecated;
+      type string;
+    }
+  }
+
+  container c {
+    leaf current {
+      type string;
+    }
+    leaf old {
+      status deprecated;
+      type string;
+    }
+    leaf gone {
+      status obsolete;
+      type string;
+    }
+    container old-c {
+      status deprecated;
+      leaf x {
+        type string;
+      }
+    }
+    uses g;
+  }
+
+  container c2 {
+    uses g;
+  }
+
+  list old-key {
+    key "name";
+    leaf name {
+      status deprecated;
+      type string;
+    }
+    leaf value {
+      type string;
+    }
+  }
+
+  leaf ref-old {
+    type leafref {
+      path "/c/old";
+    }
+  }
+
+  leaf ref-ref-old {
+    type leafref {
+      path "/ref-old";
+    }
+  }
+
+  leaf ref-current {
+    type leafref {
+      path "/c/current";
+    }
+  }
+
+  rpc old-rpc {
+    status deprecated;
+  }
+
+  rpc r {
+    input {
+      leaf current {
+        type string;
+      }
+      leaf old {
+        status deprecated;
+        type string;
+      }
+    }
+  }
+}
+"""
+
+_test_ext = r"""module ext {
+  yang-version "1.1";
+  namespace "http://example.com/ext";
+  prefix "e";
+
+  import base {
+    prefix b;
+  }
+
+  augment "/b:c" {
+    leaf aug-current {
+      type string;
+    }
+    leaf aug-ref-old {
+      type leafref {
+        path "/b:c/b:g-old";
+      }
+    }
+  }
+
+  augment "/b:c/b:old-c" {
+    leaf aug-in-old {
+      type string;
+    }
+  }
+}
+"""
+
+
+def _names(node: yschema.DNode) -> list[str]:
+    if isinstance(node, yschema.DNodeInner):
+        return [child.name for child in node.children]
+    return []
+
+
+def _test_remove_deprecated():
+    root = yang.compile([_test_base, _test_ext])
+    remove_status(root)
+    testing.assertEqual(_names(root), ["c", "c2", "ref-current", "r"])
+    testing.assertEqual(_names(root.get("c")), ["current", "gone", "g-current", "aug-current"])
+    testing.assertEqual(_names(root.get("c2")), ["g-current"])
+    testing.assertEqual(_names(root.get("r").get("input")), ["current"])
+    testing.assertEqual([rpc.name for rpc in root.rpcs], ["r"])
+
+
+def _test_remove_obsolete():
+    root = yang.compile([_test_base, _test_ext])
+    remove_status(root, ["obsolete"])
+    testing.assertEqual(_names(root.get("c")), ["current", "old", "old-c", "g-current", "g-old", "aug-current", "aug-ref-old"])
+    testing.assertEqual(len(root.rpcs), 2)
+
+
+def _test_remove_deprecated_and_obsolete():
+    root = yang.compile([_test_base, _test_ext])
+    remove_status(root, ["deprecated", "obsolete"])
+    testing.assertEqual(_names(root.get("c")), ["current", "g-current", "aug-current"])
+
+
+def _test_remove_status_needs_root():
+    root = yang.compile([_test_base, _test_ext])
+    try:
+        remove_status(root.get("c"))
+    except ValueError:
+        return
+    testing.error("expected ValueError")

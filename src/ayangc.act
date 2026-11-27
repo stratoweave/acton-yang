@@ -9,6 +9,7 @@ import parser as yparser
 import schema as yschema
 import transform_unions
 import transform_explicit_cases
+import transform_remove_status
 
 
 def _schema_target(outfile: str) -> (str, str):
@@ -100,6 +101,8 @@ proc def cmd_compile(env, file_cap, args):
     - dnode-tree: Render DNode tree (fully compiled, data nodes only)
 
     Files can be excluded using --exclude patterns that use glob syntax.
+    --remove-status removes the nodes with the given status(es) from the
+    compiled DNode tree, see transform_remove_status.
     """
     infiles = args.get_strlist("infile")
     loose = args.get_bool("loose")
@@ -116,6 +119,7 @@ proc def cmd_compile(env, file_cap, args):
     outfile = args.get_str("output")
     want_output = outfile != ""
     strict_quoting = not args.get_bool("no-strict-quoting")
+    remove_statuses = args.get_strlist("remove-status")
 
     if len(infiles) == 0:
         print("Error: no input files or directories specified", err=True)
@@ -171,6 +175,10 @@ proc def cmd_compile(env, file_cap, args):
 
     print("Compiling {len(yang_sources)} YANG modules (stage: {stage if stage != '' else 'compile'})...", err=True)
 
+    mut def remove_status(root: yschema.DRoot) -> None:
+        if len(remove_statuses) > 0:
+            transform_remove_status.remove_status(root, remove_statuses)
+
     try:
         sw = time.Stopwatch()
         stage_output = None
@@ -192,12 +200,14 @@ proc def cmd_compile(env, file_cap, args):
         elif stage == "dnode-tree":
             # For dnode tree, use full compilation
             root = yang.compile(yang_sources, strict_quoting=strict_quoting)
+            remove_status(root)
             t1 = sw.elapsed()
             print("Compiled {len(yang_sources)} YANG modules in {t1.to_float()}s", err=True)
             if want_output:
                 stage_output = root.print_tree()
         elif stage == "dnode-src":
             root = yang.compile(yang_sources, strict_quoting=strict_quoting)
+            remove_status(root)
             t1 = sw.elapsed()
             print("Compiled {len(yang_sources)} YANG modules in {t1.to_float()}s", err=True)
             sw.reset()
@@ -207,6 +217,7 @@ proc def cmd_compile(env, file_cap, args):
         elif stage == "adata":
             compiled = yang.compile_with_sources(yang_sources, strict_quoting=strict_quoting)
             root = compiled.root
+            remove_status(root)
             schema_yang = compiled.sources
             t1 = sw.elapsed()
             print("Compiled {len(yang_sources)} YANG modules in {t1.to_float()}s", err=True)
@@ -232,6 +243,7 @@ proc def cmd_compile(env, file_cap, args):
         else:
             # Default: just compile without output
             root = yang.compile(yang_sources, strict_quoting=strict_quoting)
+            remove_status(root)
             t1 = sw.elapsed()
             print("Compiled {len(yang_sources)} YANG modules in {t1.to_float()}s", err=True)
 
@@ -292,6 +304,7 @@ actor main(env):
         compile_cmd.add_option("stage", "str", default="", help="compile stage (adata, dnode-src, schema-tree, dnode-tree, statement, default full compile only)", short="s")
         compile_cmd.add_option("output", "str", default="", help="write stage output to file (use '-' for stdout)", short="o")
         compile_cmd.add_bool("no-strict-quoting", "disable strict quoting enforcement (enabled by default)")
+        compile_cmd.add_option("remove-status", "strlist", "*", [], "remove the nodes with this status (e.g. deprecated) from the compiled tree")
 
         try:
             args = p.parse(env.argv)
