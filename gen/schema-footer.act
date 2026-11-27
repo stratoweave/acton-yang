@@ -302,33 +302,42 @@ def is_derived_from(identity: DIdentity, bases: list[DIdentity]) -> bool:
     return True
 
 
-def remap_path_prefix(path: str, old_prefix: str, new_prefix: str) -> str:
-    """Remap prefix in augment/deviation paths from old to new prefix
+def _is_prefix_char(c: str) -> bool:
+    return c.isalnum() or c in "_-."
 
-    Example: "/old:foo/old:bar/baz" -> "/new:foo/new:bar/baz"
+
+def remap_path_prefix(path: str, old_prefix: str, new_prefix: str) -> str:
+    """Remap prefix from old to new in a path, XPath expression or if-feature
+    expression
+
+    Every "old:" where old is a whole word is replaced, also in predicates,
+    function arguments and string literals, where it is an identity. An axis
+    like "child::" is not a prefix.
+
+    Example: "/old:foo[old:name = current()]/bar" -> "/new:foo[new:name = current()]/bar"
     """
     if old_prefix == new_prefix:
         return path
-    elif old_prefix not in path:
+    search = old_prefix + ":"
+    if search not in path:
         return path
 
-    # Split path into segments
-    segments = path.split("/")
-    result = []
-
-    for segment in segments:
-        sp = segment.split(":", 1)
-        if len(sp) > 1:
-            prefix = sp[0]
-            name = sp[1]
-            if prefix == old_prefix:
-                result.append(new_prefix + ":" + name)
-            else:
-                result.append(segment)
-        else:
-            result.append(segment)
-
-    return "/".join(result)
+    result: list[str] = []
+    start: int = 0
+    pos: int = path.find(search)
+    while pos >= 0:
+        end: int = pos + len(old_prefix)
+        whole_word = True
+        if pos > 0:
+            whole_word = not _is_prefix_char(path[pos - 1:pos])
+        is_axis = path[end + 1:end + 2] == ":"
+        if whole_word and not is_axis:
+            result.append(path[start:pos])
+            result.append(new_prefix)
+            start = end
+        pos = path.find(search, end + 1)
+    result.append(path[start:])
+    return "".join(result)
 
 
 def stmt_to_smodule(stmt):

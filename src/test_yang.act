@@ -1030,6 +1030,57 @@ def _test_local_typedef_in_grouping_from_other_module():
             return
     testing.error("module b not found")
 
+
+def _test_remap_path_prefix():
+    testing.assertEqual(yschema.remap_path_prefix("/a:x/a:y/z", "a", "b"), "/b:x/b:y/z")
+    # Prefixes in predicates and after a parenthesis
+    testing.assertEqual(yschema.remap_path_prefix("((/a:x[a:name = current()]) and (/a:x[a:type = 'c']))", "a", "b"),
+                        "((/b:x[b:name = current()]) and (/b:x[b:type = 'c']))")
+    # Identities in string literals and several features
+    testing.assertEqual(yschema.remap_path_prefix("derived-from-or-self(../a:t, 'a:eth')", "a", "b"), "derived-from-or-self(../b:t, 'b:eth')")
+    testing.assertEqual(yschema.remap_path_prefix("a:f1 and a:f2", "a", "b"), "b:f1 and b:f2")
+    # Only whole words, and not an axis
+    testing.assertEqual(yschema.remap_path_prefix("/xa:x/a-a:y/a:z", "a", "b"), "/xa:x/a-a:y/b:z")
+    testing.assertEqual(yschema.remap_path_prefix("../child::a:x", "child", "b"), "../child::a:x")
+    testing.assertEqual(yschema.remap_path_prefix("../x", "a", "b"), "../x")
+
+
+def _test_import_alias_in_must_predicate():
+    """An import prefix that differs from the module's own prefix is
+    replaced in predicates too"""
+    a = r"""module a {
+  yang-version "1.1";
+  namespace "http://example.com/a";
+  prefix "a";
+  container c {
+    list l {
+      key "name";
+      leaf name {
+        type string;
+      }
+    }
+  }
+}"""
+    b = r"""module b {
+  yang-version "1.1";
+  namespace "http://example.com/b";
+  prefix "b";
+  import a {
+    prefix "alias";
+  }
+  leaf ref {
+    type string;
+    must "/alias:c/alias:l[alias:name = current()]";
+  }
+}"""
+    for m in yang.compile_modules(yang.parse_sources([a, b])):
+        if m.name == "b":
+            out = m.to_statement().pryang()
+            testing.assertTrue('must "/a:c/a:l[a:name = current()]"' in out, out)
+            return
+    testing.error("module b not found")
+
+
 _merge_types_yang = r"""module types {
   yang-version "1.1";
   namespace "http://example.com/types";
