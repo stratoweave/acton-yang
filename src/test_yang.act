@@ -1094,6 +1094,83 @@ def _test_if_feature_in_grouping_from_other_module():
     testing.error("module n not found")
 
 
+def _test_refine_applies_to_one_uses():
+    """A refine in one uses statement changes only the nodes that this uses
+    statement expands, not other uses of the same grouping"""
+    g = r"""module g {
+  yang-version "1.1";
+  namespace "http://example.com/g";
+  prefix "g";
+  feature f;
+  grouping gg {
+    leaf a {
+      must "../b";
+      type string;
+    }
+    leaf-list b {
+      type string;
+    }
+  }
+  container gc {
+    uses gg {
+      refine "a" {
+        must "../b = 'g'";
+      }
+    }
+  }
+}"""
+    n = r"""module n {
+  yang-version "1.1";
+  namespace "http://example.com/n";
+  prefix "n";
+  import g {
+    prefix "g";
+  }
+  container c1 {
+    uses g:gg {
+      refine "a" {
+        must "../b = 'one'";
+        if-feature g:f;
+      }
+      refine "b" {
+        default "x";
+      }
+    }
+  }
+  container c2 {
+    uses g:gg {
+      refine "a" {
+        must "../b = 'two'";
+      }
+    }
+  }
+  container c3 {
+    uses g:gg;
+  }
+}"""
+    musts: dict[str, list[str]] = {}
+    features: dict[str, list[str]] = {}
+    defaults: dict[str, list[str]] = {}
+    for m in yang.compile_modules(yang.parse_sources([g, n])):
+        for c in m.children:
+            if isinstance(c, yschema.Container) and c.name in {"gc", "c1", "c2", "c3"}:
+                for leaf in c.children:
+                    if isinstance(leaf, yschema.Leaf):
+                        musts[c.name] = [must.condition for must in leaf.must]
+                        features[c.name] = leaf.if_feature
+                    elif isinstance(leaf, yschema.LeafList):
+                        defaults[c.name] = leaf.default
+    testing.assertEqual(musts.get("gc"), ["../b", "../b = 'g'"])
+    testing.assertEqual(musts.get("c1"), ["../b", "../b = 'one'"])
+    testing.assertEqual(musts.get("c2"), ["../b", "../b = 'two'"])
+    testing.assertEqual(musts.get("c3"), ["../b"])
+    testing.assertEqual(features.get("c1"), ["g:f"])
+    testing.assertEqual(features.get("c2"), [])
+    testing.assertEqual(defaults.get("c1"), ["x"])
+    testing.assertEqual(defaults.get("c2"), [])
+    testing.assertEqual(defaults.get("c3"), [])
+
+
 def _test_remap_path_prefix():
     testing.assertEqual(yschema.remap_path_prefix("/a:x/a:y/z", "a", "b"), "/b:x/b:y/z")
     # Prefixes in predicates and after a parenthesis

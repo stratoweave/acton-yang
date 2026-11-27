@@ -322,6 +322,26 @@ def _is_prefix_char(c: str) -> bool:
     return c.isalnum() or c in "_-."
 
 
+def remap_must_prefix(must: Must, old_prefix: str, new_prefix: str) -> Must:
+    """Return must with old_prefix remapped to new_prefix in its condition
+
+    Returns a new Must when the condition changes, since the same Must object
+    can be shared by several compiled nodes.
+    """
+    condition = remap_path_prefix(must.condition, old_prefix, new_prefix)
+    if condition == must.condition:
+        return must
+    return Must(condition,
+                description=must.description,
+                error_app_tag=must.error_app_tag,
+                error_message=must.error_message,
+                reference=must.reference,
+                exts=must.exts,
+                parent=must.parent,
+                mod=must.mod,
+                ns=must.ns,
+                pfx=must.pfx)
+
 def remap_path_prefix(path: str, old_prefix: str, new_prefix: str) -> str:
     """Remap prefix from old to new in a path, XPath expression or if-feature
     expression
