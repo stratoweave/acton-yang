@@ -5,8 +5,11 @@ method produces output that:
 1. is valid Acton code,
 2. when reconsutructed, is equivalent to the input.
 
-The files in this project are created as output from the `../test_data_classes`
-project tests.
+The modules `xml_full_gdata`, `xml_full_adata` and `xml_full_adata_loose` are
+derived modules: they have no file under `src/`. The entry in `Build.act` names
+them. A build calls the function `gen.derive_modules`, which generates their
+source from the XML text and the data classes of the `../test_data_classes`
+project, and writes it to `out/derived/src/`.
 
 ## gdata round-trip
 `gdata_tree.prsrc()` produces a string representation of the gdata tree, that

@@ -2,3 +2,9 @@ name = "yang"
 fingerprint = 0x56ce23cf970feda5
 dependencies = {}
 zig_dependencies = {}
+derived_modules = {
+    schema: (
+        function=gen.rfcgen.derive_schema,
+        inputs=["gen/schema-header.act", "gen/schema-footer.act"]
+    )
+}

@@ -5,3 +5,12 @@ dependencies = {    "yang": (
     )
 }
 zig_dependencies = {}
+derived_modules = {
+    {
+        m,
+        m_schema
+    }: (
+        function=gen.derive_modules,
+        inputs=["yang/m.yang"]
+    )
+}

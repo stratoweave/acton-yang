@@ -1,7 +1,0 @@
-name = "ayang_test_data_classes_gen"
-fingerprint = 0x0ccef8bb54bae64a
-dependencies = {    "yang": (
-        path="../../"
-    )
-}
-zig_dependencies = {}

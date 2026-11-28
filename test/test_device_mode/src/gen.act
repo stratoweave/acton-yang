@@ -1,0 +1,21 @@
+import std.build.derive as derive
+
+import yang
+
+def derive_modules(inputs: dict[str, derive.InputFile]) -> dict[str, str]:
+    """Generate the source of the derived modules m and m_schema
+
+    Compiles the YANG module of the input file yang/m.yang in device mode,
+    as the command `ayangc compile -s adata -m device` does, and returns
+    the Acton source of two modules by module name: m holds the data
+    classes, which are loose in device mode, and m_schema holds the schema.
+
+    acton build calls this function to derive those modules. The entry of
+    derived_modules in Build.act names the function and its input file.
+    inputs holds each input file by its path from the project root.
+    """
+    compiled = yang.compile_with_sources([f.read().decode() for f in inputs.values()])
+    return {
+        "m": compiled.root.prdaclass(schema_yang=compiled.sources, loose=True, device=True, schema_module="m_schema"),
+        "m_schema": compiled.root.prschema(schema_yang=compiled.sources)
+    }
