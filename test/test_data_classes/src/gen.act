@@ -1,13 +1,12 @@
 
-import file
+import std.build.derive as derive
 
 import yang
 import yang.schema as yschema
 
-def yang_to_act(wfcap: file.WriteFileCap, yangs: list[str], filename: str, loose=False) -> None:
+def yang_to_act(yangs: list[str], loose=False) -> str:
     compiled = yang.compile_with_sources(yangs, strict_quoting=False)
     src = compiled.root.prdaclass(schema_yang=compiled.sources, loose=loose, include_state=True)
-    wf = file.WriteFile(wfcap, filename)
 
     src += "mut def src_schema() -> dict[str, SchemaNode]:\n"
     src += "    res = {{}}\n"
@@ -21,15 +20,11 @@ def yang_to_act(wfcap: file.WriteFileCap, yangs: list[str], filename: str, loose
             raise ValueError("Expected Module or Submodule, got {type(ys)}")
     src += "    return res\n"
     src += "\n"
+    return src
 
-    # TF can't we write to the same file multiple times?!
-    await async wf.write(src.encode())
-    await async wf.close()
-
-def yang_to_oper_act(wfcap: file.WriteFileCap, yangs: list[str], filename: str) -> None:
+def yang_to_oper_act(yangs: list[str]) -> str:
     compiled = yang.compile_with_sources(yangs, strict_quoting=False)
     src = compiled.root.prdaclass(schema_yang=compiled.sources, loose=True, include_state=True, include_subs=True)
-    wf = file.WriteFile(wfcap, filename)
 
     src += "mut def src_schema() -> dict[str, SchemaNode]:\n"
     src += "    res = {{}}\n"
@@ -43,9 +38,7 @@ def yang_to_oper_act(wfcap: file.WriteFileCap, yangs: list[str], filename: str) 
             raise ValueError("Expected Module or Submodule, got {type(ys)}")
     src += "    return res\n"
     src += "\n"
-
-    await async wf.write(src.encode())
-    await async wf.close()
+    return src
 
 ys_one = r"""module foo {
     yang-version "1.1";
@@ -749,16 +742,26 @@ ys_yangrpc = r"""module yangrpc {
 }"""
 
 
-actor main(env: Env):
-    wfcap = file.WriteFileCap(file.FileCap(env.cap))
+def derive_modules(inputs: dict[str, derive.InputFile]) -> dict[str, str]:
+    """Generate the source of the derived modules of the test data classes
 
-    def __startup__():
-        yang_to_act(wfcap, yangs=[ys_one], filename="../test_data_classes/src/yang_one.act")
-        yang_to_act(wfcap, yangs=[ys_foo, ys_qux, ys_bar], filename="../test_data_classes/src/yang_foo.act")
-        yang_to_act(wfcap, yangs=[ys_foo, ys_qux, ys_bar], filename="../test_data_classes/src/yang_foo_loose.act", loose=True)
-        yang_to_act(wfcap, yangs=[ys_loose_required], filename="../test_data_classes/src/yang_loose_required.act", loose=True)
-        yang_to_act(wfcap, yangs=[ys_basics], filename="../test_data_classes/src/yang_basics.act")
-        yang_to_act(wfcap, yangs=[ys_keywords], filename="../test_data_classes/src/yang_keywords.act")
-        yang_to_oper_act(wfcap, yangs=[ys_subs], filename="../test_data_classes/src/yang_filter_test_oper.act")
-        yang_to_act(wfcap, yangs=[ys_yangrpc], filename="../test_data_classes/src/yangrpc.act")
-        env.exit(0)
+    Compiles the YANG models that are constants of this module, such as
+    ys_foo, and returns the Acton source of the data classes that are made
+    from them, by module name: yang_one, yang_foo, yang_foo_loose,
+    yang_loose_required, yang_basics, yang_keywords, yang_filter_test_oper
+    and yangrpc.
+
+    acton build calls this function to derive those modules. The entry of
+    derived_modules in Build.act names the function and each of the
+    modules. It names no input file, so inputs is empty.
+    """
+    return {
+        "yang_one": yang_to_act(yangs=[ys_one]),
+        "yang_foo": yang_to_act(yangs=[ys_foo, ys_qux, ys_bar]),
+        "yang_foo_loose": yang_to_act(yangs=[ys_foo, ys_qux, ys_bar], loose=True),
+        "yang_loose_required": yang_to_act(yangs=[ys_loose_required], loose=True),
+        "yang_basics": yang_to_act(yangs=[ys_basics]),
+        "yang_keywords": yang_to_act(yangs=[ys_keywords]),
+        "yang_filter_test_oper": yang_to_oper_act(yangs=[ys_subs]),
+        "yangrpc": yang_to_act(yangs=[ys_yangrpc])
+    }

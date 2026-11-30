@@ -8,3 +8,12 @@ dependencies = {    "foo": (
     )
 }
 zig_dependencies = {}
+derived_modules = {
+    {
+        xml_full_adata,
+        xml_full_adata_loose,
+        xml_full_gdata
+    }: (
+        function=gen.derive_modules
+    )
+}

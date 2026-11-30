@@ -5,3 +5,17 @@ dependencies = {    "yang": (
     )
 }
 zig_dependencies = {}
+derived_modules = {
+    {
+        yang_basics,
+        yang_filter_test_oper,
+        yang_foo,
+        yang_foo_loose,
+        yang_keywords,
+        yang_loose_required,
+        yang_one,
+        yangrpc
+    }: (
+        function=gen.derive_modules
+    )
+}

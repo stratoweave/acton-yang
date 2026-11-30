@@ -26,17 +26,11 @@ jobs:
           key: acton-${{ github.run_id }}
           restore-keys: |
             acton
-      - run: |
-          make gen
-          git diff --exit-code
       - run: acton build
       - run: acton test
       - run: make test-daclass
       - run: make test-data-source-roundtrip
       - run: make test-device-mode
-      # another diff check because test-daclass and test-device-mode also
-      # generate code
-      - run: git diff --exit-code
       - run: make test-yang-compile
 
   test-stratoweave:
@@ -51,14 +45,8 @@ jobs:
         with:
           repository: stratoweave/stratoweave
       - name: "Update yang library dependency"
-      # We use the commit SHA for both the main stratoweave app and gen_adata, to ensure we're getting the same Zig package hash in both
-        run: |
-          acton pkg add yang --url https://github.com/stratoweave/acton-yang/archive/${{ github.sha }}.zip
-          cd gen_adata
-          acton pkg add yang --url https://github.com/stratoweave/acton-yang/archive/${{ github.sha }}.zip
-      - name: "Regenerate StratoWeave adata"
-        run: |
-          make
-          git diff
+        run: acton pkg add yang --url https://github.com/stratoweave/acton-yang/archive/${{ github.sha }}.zip
+      - name: "Build StratoWeave"
+        run: make
       - name: "Run StratoWeave tests"
         run: acton test

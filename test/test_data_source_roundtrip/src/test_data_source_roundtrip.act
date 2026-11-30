@@ -1,5 +1,4 @@
 import std.diff
-import file
 import testing
 import std.xml as xml
 
@@ -9,6 +8,7 @@ import yang.xml as yxml
 import ayang_test_data_classes.yang_foo as yang_foo
 import ayang_test_data_classes.test_data_classes as test_data_classes
 
+import gen
 import xml_full_gdata
 import xml_full_adata
 import xml_full_adata_loose
@@ -35,16 +35,8 @@ def _test_adata_full_loose():
     xml_out_adata_wrapped = "<data>\n{xml_out_adata}\n</data>"
     testing.assertEqual(test_data_classes.xml_text_full, xml_out_adata_wrapped)
 
-actor _test_adata_loose_diff(t: testing.EnvT):
+def _test_adata_loose_diff():
     """Golden test for tracking diff between .prsrc() output for "strict" and "loose" adata.
     """
-
-    def __startup__():
-        rfcap = file.ReadFileCap(file.FileCap(t.env.cap))
-        adata_strict = file.ReadFile(
-            rfcap,
-            "src/xml_full_adata.act").read().decode()
-        adata_loose = file.ReadFile(
-            rfcap,
-            "src/xml_full_adata_loose.act").read().decode()
-        t.success(std.diff.diff(adata_strict, adata_loose))
+    sources = gen.derive_modules({})
+    return std.diff.diff(sources["xml_full_adata"], sources["xml_full_adata_loose"])

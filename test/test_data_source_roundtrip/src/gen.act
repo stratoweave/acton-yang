@@ -1,0 +1,52 @@
+import std.build.derive as derive
+import std.xml as xml
+
+import yang.data as ydata
+import yang.xml as yxml
+
+import ayang_test_data_classes.yang_foo as yang_foo
+import ayang_test_data_classes.test_data_classes as test_data_classes
+
+def indent_lines(text, indent=4):
+    """Indent each line of the given text with the specified indent."""
+    return "\n".join([(" " * indent) + line for line in text.splitlines()])
+
+def adata_source(data_classes: str, ad: str) -> str:
+    """Return the source of a module whose function adata builds an adata tree
+
+    data_classes is the module of the data classes that the code uses, and
+    ad is the code that pradata printed.
+    """
+    return """from ayang_test_data_classes.{data_classes} import *
+from yang.identityref import Identityref
+from yang.type import Decimal
+
+
+def adata():
+{indent_lines(ad)}
+    return ad
+"""
+
+def derive_modules(inputs: dict[str, derive.InputFile]) -> dict[str, str]:
+    """Generate the source of the derived modules of the round trip tests
+
+    Reads the XML text xml_text_full of the ../test_data_classes project
+    with the schema of its module yang_foo, and returns the Acton source of
+    three modules by module name. xml_full_gdata holds the data as a gdata
+    tree. xml_full_adata and xml_full_adata_loose build the data with the
+    data classes of yang_foo and of yang_foo_loose. The data of the loose
+    module is read with the schema of yang_foo too, and only the source of
+    the module names yang_foo_loose.
+
+    acton build calls this function to derive those modules. The entry of
+    derived_modules in Build.act names the function and each of the
+    modules. It names no input file, so inputs is empty.
+    """
+    xml_in = xml.decode(test_data_classes.xml_text_full)
+    gd = yxml.from_xml(yang_foo.SRC_DNODE, xml_in)
+    gd_loose = yxml.from_xml(yang_foo.SRC_DNODE, xml_in, loose=True)
+    return {
+        "xml_full_gdata": "from yang.gdata import *\nfrom yang.identityref import Identityref\nfrom yang.type import Decimal\n\nxml_full = {gd.prsrc()}",
+        "xml_full_adata": adata_source("yang_foo", ydata.pradata(yang_foo.SRC_DNODE, gd)),
+        "xml_full_adata_loose": adata_source("yang_foo_loose", ydata.pradata(yang_foo.SRC_DNODE, gd_loose, loose=True))
+    }
