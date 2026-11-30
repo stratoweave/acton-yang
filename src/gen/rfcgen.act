@@ -1303,9 +1303,14 @@ def gen(stmts: dict[str, Stmt]) -> list[str]:
                     res.append("        elif len(refine.{_attr_name(attr)}) > 1:")
                     res.append("            raise ValueError(\"Attempting to refine {attr} with multiple values\")")
                 elif target_cardinality == "0..n":
+                    # Build a new list: compiled nodes share their lists with
+                    # the grouping they were expanded from, so appending in
+                    # place would apply the refine to every use of it
+                    res.append("        new_{_attr_name(attr)} = list(self.{_attr_name(attr)})")
                     res.append("        for ref_{_attr_name(attr)} in refine.{_attr_name(attr)}:")
-                    res.append("            if ref_{_attr_name(attr)} not in self.{_attr_name(attr)}:")
-                    res.append("                self.{_attr_name(attr)}.append(ref_{_attr_name(attr)})")
+                    res.append("            if ref_{_attr_name(attr)} not in new_{_attr_name(attr)}:")
+                    res.append("                new_{_attr_name(attr)}.append(ref_{_attr_name(attr)})")
+                    res.append("        self.{_attr_name(attr)} = new_{_attr_name(attr)}")
                 else:
                     raise ValueError("Unknown cardinality for {attr}: {target_cardinality}")
             # Refinements may be applied after SchemaNode.compile (depending on
@@ -1423,9 +1428,10 @@ def gen(stmts: dict[str, Stmt]) -> list[str]:
                     res.append("            self.{attr} = remap_path_prefix(self_{attr}, old_pfx, new_pfx)")
 
                 # Must statements need special handling
+                # The Must objects are shared with the grouping the node
+                # was expanded from, so replace them instead of changing them
                 elif substmt.name == "must":
-                    res.append("        for must in self.{attr}:")
-                    res.append("            must.condition = remap_path_prefix(must.condition, old_pfx, new_pfx)")
+                    res.append("        self.{attr} = [remap_must_prefix(must, old_pfx, new_pfx) for must in self.{attr}]")
 
                 # if-feature expressions
                 elif substmt.name == "if-feature":
@@ -1486,6 +1492,43 @@ def gen(stmts: dict[str, Stmt]) -> list[str]:
                 res.append("        for nested_type in self.type:")
                 res.append("            nested_type.remap_prefix_references(old_pfx, new_pfx)")
 
+            res.append("")
+
+        # -- qualify_if_feature
+        if "qualify_if_feature" not in manual_methods:
+            if_feature_attr = ""
+            for substmt in stmt.substmts.values():
+                if substmt.name == "if-feature":
+                    if_feature_attr = _attr_name(substmt.name)
+            if if_feature_attr != "" or have_children:
+                res.append("    def qualify_if_feature(self, prefix: str) -> None:")
+                res.append('        """Add prefix to the feature names without prefix in the if-feature')
+                res.append('        expressions of this node and the nodes under it')
+                res.append('        """')
+                if if_feature_attr != "":
+                    res.append("        self.{if_feature_attr} = [qualify_if_feature_expr(f, prefix) for f in self.{if_feature_attr}]")
+                if have_children:
+                    res.append("        for child in self.children:")
+                    res.append("            child.qualify_if_feature(prefix)")
+                res.append("")
+
+        # -- add_inherited_conditions
+        # The when and if-feature statements of a uses or augment statement
+        # apply to the top-level nodes it adds. The context node of a when
+        # statement on a data node is the node itself, but on choice and case
+        # it is the closest ancestor data node, like for uses and augment.
+        if stmt_name in {"container", "leaf", "leaf-list", "list", "anydata", "anyxml", "choice", "case", "action", "notification"}:
+            res.append("    def add_inherited_conditions(self, when: ?str, data_when: ?str, if_feature: list[str]) -> None:")
+            res.append('        """Add the when and if-feature statements of the uses or augment')
+            res.append('        statement that added this node')
+            res.append("")
+            res.append("        data_when is when rewritten for the node itself as context node.")
+            res.append('        """')
+            if "when" in stmt.substmts:
+                new_when = "when" if stmt_name in {"choice", "case"} else "data_when"
+                res.append("        if {new_when} is not None:")
+                res.append("            self.when = and_when({new_when}, self.when)")
+            res.append("        self.if_feature = self.if_feature + if_feature")
             res.append("")
 
         res.append("    def __str__(self):")

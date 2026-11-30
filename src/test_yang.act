@@ -1030,6 +1030,301 @@ def _test_local_typedef_in_grouping_from_other_module():
             return
     testing.error("module b not found")
 
+
+def _test_if_feature_in_grouping_from_other_module():
+    """A feature name without prefix in a grouping refers to the grouping's
+    module, so it gets that prefix when the grouping is used in another
+    module"""
+    g = r"""module g {
+  yang-version "1.1";
+  namespace "http://example.com/g";
+  prefix "g";
+  feature f1;
+  feature f2;
+  grouping gg {
+    leaf a {
+      if-feature f1;
+      type string;
+    }
+    container c {
+      if-feature "f1 and (f2 or not f1)";
+      leaf b {
+        type string;
+      }
+    }
+  }
+}"""
+    n = r"""module n {
+  yang-version "1.1";
+  namespace "http://example.com/n";
+  prefix "n";
+  import g {
+    prefix "g";
+  }
+  feature nf;
+  grouping local {
+    leaf l {
+      if-feature nf;
+      type string;
+    }
+  }
+  container top {
+    uses g:gg {
+      augment "c" {
+        leaf aug {
+          if-feature nf;
+          type string;
+        }
+      }
+    }
+    uses local;
+  }
+  uses g:gg;
+}"""
+    testing.assertEqual(yschema.qualify_if_feature_expr("a and (b:c or not d)", "p"), "p:a and (b:c or not p:d)")
+    for m in yang.compile_modules(yang.parse_sources([g, n])):
+        if m.name == "n":
+            out = m.to_statement().pryang()
+            testing.assertEqual(out.count('if-feature "g:f1";'), 2, out)
+            testing.assertEqual(out.count('if-feature "g:f1 and (g:f2 or not g:f1)";'), 2, out)
+            # The augment in uses and the local grouping, used and as
+            # defined, are from n
+            testing.assertEqual(out.count('if-feature "nf";'), 3, out)
+            return
+    testing.error("module n not found")
+
+
+def _test_refine_applies_to_one_uses():
+    """A refine in one uses statement changes only the nodes that this uses
+    statement expands, not other uses of the same grouping"""
+    g = r"""module g {
+  yang-version "1.1";
+  namespace "http://example.com/g";
+  prefix "g";
+  feature f;
+  grouping gg {
+    leaf a {
+      must "../b";
+      type string;
+    }
+    leaf-list b {
+      type string;
+    }
+  }
+  container gc {
+    uses gg {
+      refine "a" {
+        must "../b = 'g'";
+      }
+    }
+  }
+}"""
+    n = r"""module n {
+  yang-version "1.1";
+  namespace "http://example.com/n";
+  prefix "n";
+  import g {
+    prefix "g";
+  }
+  container c1 {
+    uses g:gg {
+      refine "a" {
+        must "../b = 'one'";
+        if-feature g:f;
+      }
+      refine "b" {
+        default "x";
+      }
+    }
+  }
+  container c2 {
+    uses g:gg {
+      refine "a" {
+        must "../b = 'two'";
+      }
+    }
+  }
+  container c3 {
+    uses g:gg;
+  }
+}"""
+    musts: dict[str, list[str]] = {}
+    features: dict[str, list[str]] = {}
+    defaults: dict[str, list[str]] = {}
+    for m in yang.compile_modules(yang.parse_sources([g, n])):
+        for c in m.children:
+            if isinstance(c, yschema.Container) and c.name in {"gc", "c1", "c2", "c3"}:
+                for leaf in c.children:
+                    if isinstance(leaf, yschema.Leaf):
+                        musts[c.name] = [must.condition for must in leaf.must]
+                        features[c.name] = leaf.if_feature
+                    elif isinstance(leaf, yschema.LeafList):
+                        defaults[c.name] = leaf.default
+    testing.assertEqual(musts.get("gc"), ["../b", "../b = 'g'"])
+    testing.assertEqual(musts.get("c1"), ["../b", "../b = 'one'"])
+    testing.assertEqual(musts.get("c2"), ["../b", "../b = 'two'"])
+    testing.assertEqual(musts.get("c3"), ["../b"])
+    testing.assertEqual(features.get("c1"), ["g:f"])
+    testing.assertEqual(features.get("c2"), [])
+    testing.assertEqual(defaults.get("c1"), ["x"])
+    testing.assertEqual(defaults.get("c2"), [])
+    testing.assertEqual(defaults.get("c3"), [])
+
+
+def _test_shift_xpath_context():
+    shift = yschema.shift_xpath_context
+    testing.assertEqual(shift("ios-isis:network/ios-isis:point-to-point = 'false'"),
+                        "../ios-isis:network/ios-isis:point-to-point = 'false'")
+    testing.assertEqual(shift("count(../../mdt-receivers) = 0"), "count(../../../mdt-receivers) = 0")
+    testing.assertEqual(shift("not(../x) and /a:top/b"), "not(../../x) and /a:top/b")
+    testing.assertEqual(shift("../type = current()/../x"), "../../type = current()/../../x")
+    testing.assertEqual(shift("derived-from-or-self(../a:type, 'a:eth')"), "derived-from-or-self(../../a:type, 'a:eth')")
+    # Paths in predicates are relative to the step, but current() is not
+    testing.assertEqual(shift("x[name = current()/y]/z"), "../x[name = current()/../y]/z")
+    testing.assertEqual(shift(". = 'a'"), ".. = 'a'")
+    testing.assertEqual(shift("./a"), "../a")
+    # Operator names and * after a value, name tests otherwise
+    testing.assertEqual(shift("a * 2 > b div 3 or c"), "../a * 2 > ../b div 3 or ../c")
+    testing.assertEqual(shift("not(a and b)"), "not(../a and ../b)")
+    testing.assertEqual(shift("a | b"), "../a | ../b")
+    testing.assertEqual(shift("parent::* and *"), "../parent::* and ../*")
+    testing.assertEqual(shift("a-b != -1"), "../a-b != -1")
+    testing.assertEqual(shift("'a and b' = c"), "'a and b' = ../c")
+    testing.assertEqual(shift("true() and $v = node()"), "true() and $v = ../node()")
+
+
+def _test_when_and_if_feature_on_uses_and_augment():
+    """The when and if-feature statements of a uses or augment statement apply
+    to the nodes it adds"""
+    m = r"""module m {
+  yang-version "1.1";
+  namespace "http://example.com/m";
+  prefix "m";
+  feature f;
+  grouping g {
+    leaf a {
+      type string;
+    }
+    container c {
+      when "x";
+    }
+    choice ch {
+      leaf l {
+        type string;
+      }
+    }
+  }
+  container top {
+    leaf x {
+      type string;
+    }
+    uses g {
+      when "x = 'on'";
+      if-feature f;
+    }
+  }
+  augment "/top" {
+    when "x = 'aug'";
+    if-feature f;
+    leaf b {
+      type string;
+    }
+  }
+}"""
+    n = r"""module n {
+  yang-version "1.1";
+  namespace "http://example.com/n";
+  prefix "n";
+  import m {
+    prefix "mm";
+  }
+  augment "/mm:top" {
+    when "mm:x = 'n'";
+    leaf nb {
+      type string;
+    }
+  }
+}"""
+    whens: dict[str, ?str] = {}
+    features: dict[str, list[str]] = {}
+    for mod in yang.compile_modules(yang.parse_sources([m, n])):
+        for top in mod.children:
+            if isinstance(top, yschema.Container) and top.name == "top":
+                for c in top.children:
+                    if isinstance(c, yschema.Leaf):
+                        whens[c.name] = c.when
+                        features[c.name] = c.if_feature
+                    elif isinstance(c, yschema.Container):
+                        whens[c.name] = c.when
+                        features[c.name] = c.if_feature
+                    elif isinstance(c, yschema.Choice):
+                        whens[c.name] = c.when
+                        features[c.name] = c.if_feature
+    testing.assertTrue("x" in whens and whens["x"] is None)
+    testing.assertEqual(whens.get("a"), "../x = 'on'")
+    testing.assertEqual(whens.get("c"), "(../x = 'on') and (x)")
+    # The context of when on a choice is its closest ancestor data node
+    testing.assertEqual(whens.get("ch"), "x = 'on'")
+    testing.assertEqual(whens.get("b"), "../x = 'aug'")
+    testing.assertEqual(whens.get("nb"), "../m:x = 'n'")
+    testing.assertEqual(features.get("x"), [])
+    testing.assertEqual(features.get("a"), ["f"])
+    testing.assertEqual(features.get("c"), ["f"])
+    testing.assertEqual(features.get("ch"), ["f"])
+    testing.assertEqual(features.get("b"), ["f"])
+    testing.assertEqual(features.get("nb"), [])
+
+
+def _test_remap_path_prefix():
+    testing.assertEqual(yschema.remap_path_prefix("/a:x/a:y/z", "a", "b"), "/b:x/b:y/z")
+    # Prefixes in predicates and after a parenthesis
+    testing.assertEqual(yschema.remap_path_prefix("((/a:x[a:name = current()]) and (/a:x[a:type = 'c']))", "a", "b"),
+                        "((/b:x[b:name = current()]) and (/b:x[b:type = 'c']))")
+    # Identities in string literals and several features
+    testing.assertEqual(yschema.remap_path_prefix("derived-from-or-self(../a:t, 'a:eth')", "a", "b"), "derived-from-or-self(../b:t, 'b:eth')")
+    testing.assertEqual(yschema.remap_path_prefix("a:f1 and a:f2", "a", "b"), "b:f1 and b:f2")
+    # Only whole words, and not an axis
+    testing.assertEqual(yschema.remap_path_prefix("/xa:x/a-a:y/a:z", "a", "b"), "/xa:x/a-a:y/b:z")
+    testing.assertEqual(yschema.remap_path_prefix("../child::a:x", "child", "b"), "../child::a:x")
+    testing.assertEqual(yschema.remap_path_prefix("../x", "a", "b"), "../x")
+
+
+def _test_import_alias_in_must_predicate():
+    """An import prefix that differs from the module's own prefix is
+    replaced in predicates too"""
+    a = r"""module a {
+  yang-version "1.1";
+  namespace "http://example.com/a";
+  prefix "a";
+  container c {
+    list l {
+      key "name";
+      leaf name {
+        type string;
+      }
+    }
+  }
+}"""
+    b = r"""module b {
+  yang-version "1.1";
+  namespace "http://example.com/b";
+  prefix "b";
+  import a {
+    prefix "alias";
+  }
+  leaf ref {
+    type string;
+    must "/alias:c/alias:l[alias:name = current()]";
+  }
+}"""
+    for m in yang.compile_modules(yang.parse_sources([a, b])):
+        if m.name == "b":
+            out = m.to_statement().pryang()
+            testing.assertTrue('must "/a:c/a:l[a:name = current()]"' in out, out)
+            return
+    testing.error("module b not found")
+
+
 _merge_types_yang = r"""module types {
   yang-version "1.1";
   namespace "http://example.com/types";

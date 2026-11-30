@@ -3329,6 +3329,167 @@ class Context(object):
         return list(self.modules.values())
 
 
+def _is_prefix_char(c: str) -> bool:
+    return c.isalnum() or c in "_-."
+
+def _is_name_start(c: str) -> bool:
+    return c.isalpha() or c == "_"
+
+def _xpath_tokens(expr: str) -> list[str]:
+    """Split an XPath expression into tokens
+
+    Whitespace and string literals are tokens of their own, and a prefixed
+    name like "a:b" or "a:*" is one token.
+    """
+    tokens: list[str] = []
+    n = len(expr)
+    i = 0
+    while i < n:
+        c = expr[i:i + 1]
+        j = i + 1
+        if c.isspace():
+            while j < n and expr[j:j + 1].isspace():
+                j += 1
+        elif c == "'" or c == '"':
+            end = expr.find(c, i + 1)
+            j = end + 1 if end >= 0 else n
+        elif c.isdecimal() or (c == "." and expr[i + 1:i + 2].isdecimal()):
+            while j < n and (expr[j:j + 1].isdecimal() or expr[j:j + 1] == "."):
+                j += 1
+        elif c == "." or c == "/" or c == ":":
+            if expr[i + 1:i + 2] == c:
+                j = i + 2
+        elif c == "!" or c == "<" or c == ">":
+            if expr[i + 1:i + 2] == "=":
+                j = i + 2
+        elif _is_name_start(c):
+            while j < n and _is_prefix_char(expr[j:j + 1]):
+                j += 1
+            if expr[j:j + 1] == ":" and expr[j + 1:j + 2] != ":":
+                if expr[j + 1:j + 2] == "*":
+                    j += 2
+                elif _is_name_start(expr[j + 1:j + 2]):
+                    j += 2
+                    while j < n and _is_prefix_char(expr[j:j + 1]):
+                        j += 1
+        tokens.append(expr[i:j])
+        i = j
+    return tokens
+
+def shift_xpath_context(expr: str) -> str:
+    """Rewrite an XPath expression for a context node one level down
+
+    The result, evaluated with a child of the original context node as the
+    context node, gives the same value as expr. Relative location paths
+    outside predicates get a leading "../" and current() becomes
+    current()/..
+
+    This moves the when statement of an augment or uses statement to the data
+    nodes it adds, since the context node of the when statement is the parent
+    of those nodes.
+    """
+    tokens = _xpath_tokens(expr)
+    res: list[str] = []
+    # Number of open predicates; paths in a predicate are relative to the
+    # node the predicate filters, so they stay as they are
+    depth = 0
+    # The previous token ends a value, so * and names are operators. See the
+    # lexical structure in XPath 1.0 section 3.7.
+    after_value = False
+    prev = ""
+    prev2 = ""
+    for i, tok in enumerate(tokens):
+        if tok.isspace():
+            res.append(tok)
+            continue
+        next_tok = ""
+        for t in tokens[i + 1:]:
+            if not t.isspace():
+                next_tok = t
+                break
+        starts_path = not after_value and prev not in {"/", "//", "@", "::", "$"}
+        out = tok
+        if tok == "[":
+            depth += 1
+            after_value = False
+        elif tok == "]":
+            depth -= 1
+            after_value = True
+        elif tok == ")":
+            if prev == "(" and prev2 == "current":
+                out = ")/.."
+            after_value = True
+        elif tok == "." or tok == "..":
+            if starts_path and depth == 0:
+                out = ".." if tok == "." else "../.."
+            after_value = True
+        elif tok == "@":
+            if starts_path and depth == 0:
+                out = "../@"
+            after_value = False
+        elif tok == "*" or _is_name_start(tok[0:1]):
+            if after_value:
+                # Multiply or an operator name: and, or, div, mod
+                after_value = False
+            elif prev == "$":
+                after_value = True
+            elif next_tok == "(" and tok not in {"node", "text", "comment", "processing-instruction"}:
+                # Function call
+                after_value = False
+            else:
+                # Name test, node type test or axis
+                if starts_path and depth == 0:
+                    out = "../" + tok
+                after_value = next_tok != "::"
+        elif tok[0:1].isdecimal() or tok[0:1] == "." or tok[0:1] == "'" or tok[0:1] == '"':
+            after_value = True
+        else:
+            after_value = False
+        res.append(out)
+        prev2 = prev
+        prev = tok
+    return "".join(res)
+
+def and_when(outer: str, inner: ?str) -> str:
+    """Combine two when conditions"""
+    if inner is None:
+        return outer
+    return "({outer}) and ({inner})"
+
+def remap_path_prefix(path: str, old_prefix: str, new_prefix: str) -> str:
+    """Remap prefix from old to new in a path, XPath expression or if-feature
+    expression
+
+    Every "old:" where old is a whole word is replaced, also in predicates,
+    function arguments and string literals, where it is an identity. An axis
+    like "child::" is not a prefix.
+
+    Example: "/old:foo[old:name = current()]/bar" -> "/new:foo[new:name = current()]/bar"
+    """
+    if old_prefix == new_prefix:
+        return path
+    search = old_prefix + ":"
+    if search not in path:
+        return path
+
+    result: list[str] = []
+    start: int = 0
+    pos: int = path.find(search)
+    while pos >= 0:
+        end: int = pos + len(old_prefix)
+        whole_word = True
+        if pos > 0:
+            whole_word = not _is_prefix_char(path[pos - 1:pos])
+        is_axis = path[end + 1:end + 2] == ":"
+        if whole_word and not is_axis:
+            result.append(path[start:pos])
+            result.append(new_prefix)
+            start = end
+        pos = path.find(search, end + 1)
+    result.append(path[start:])
+    return "".join(result)
+
+
 class SchemaNode(object):
     parent: ?SchemaNode
     mod: ?str
@@ -3724,7 +3885,9 @@ class SchemaNode(object):
                         continue
                     if isinstance(target, SchemaNodeInner):
                         # Just move the child to the target
+                        n_before = len(target.children)
                         aug.expand_children(context, target, new_mod=aug.get_module_name(), new_ns=aug.get_namespace(), new_pfx=aug.get_prefix(), remap_imports=remap_imports)
+                        aug.inherit_conditions(target.children[n_before:], aug.when, aug.if_feature, remap_imports)
                         target.exts.extend(aug.compile_exts(context))
                     else:
                         raise ValueError("Augment target {target} is not an inner node")
@@ -3746,7 +3909,17 @@ class SchemaNode(object):
             for child in self.children:
                 if isinstance(child, Uses):
                     grouping = child.get_grouping(child.name, context)
+                    n_before = len(target.children)
                     grouping.expand_children(context, target, new_mod if new_mod is not None else target.mod, new_ns if new_ns is not None else target.ns, new_pfx if new_pfx is not None else target.pfx, remap_imports=remap_imports)
+                    # A feature name without prefix in a grouping refers to a
+                    # feature in the grouping's module, so add that prefix
+                    # when the grouping is used in another module
+                    grouping_prefix = grouping.get_prefix()
+                    target_prefix = new_pfx if new_pfx is not None else target.get_prefix()
+                    if grouping_prefix != target_prefix:
+                        for expanded in target.children[n_before:]:
+                            expanded.qualify_if_feature(grouping_prefix)
+                    child.inherit_conditions(target.children[n_before:], child.when, child.if_feature, remap_imports)
                     child.expand_augments(context, target, in_uses=True, remap_imports=remap_imports)
                     child.expand_refines(context, target)
                 else:
@@ -3758,6 +3931,37 @@ class SchemaNode(object):
                     target.children.append(c_child)
         else:
             raise ValueError("expand_children() called on non-inner node {type(self)}")
+
+    def inherit_conditions(self, nodes: list[SchemaNode], when: ?str, if_feature: list[str], remap_imports: ?list[(orig: str, alias: str)]) -> None:
+        """Add the when and if-feature statements of this uses or augment
+        statement to the top-level nodes it added
+
+        remap_imports, when given, maps the import prefixes of the module of
+        this statement to the prefixes of the imported modules.
+        """
+        if when is None and len(if_feature) == 0:
+            return
+        new_when = when
+        new_if_feature = if_feature
+        if remap_imports is not None:
+            for ri in remap_imports:
+                if new_when is not None:
+                    new_when = remap_path_prefix(new_when, ri.alias, ri.orig)
+                new_if_feature = [remap_path_prefix(f, ri.alias, ri.orig) for f in new_if_feature]
+        data_when: ?str = None
+        if new_when is not None:
+            data_when = shift_xpath_context(new_when)
+        for node in nodes:
+            node.add_inherited_conditions(new_when, data_when, new_if_feature)
+
+    def add_inherited_conditions(self, when: ?str, data_when: ?str, if_feature: list[str]) -> None:
+        """Add the when and if-feature statements of the uses or augment
+        statement that added this node
+
+        data_when is when rewritten for the node itself as context node.
+        Nodes that cannot have when and if-feature statements ignore them.
+        """
+        pass
 
     mut def resolve_compiled_schema_path_dependencies(self):
         pass
@@ -3924,6 +4128,12 @@ class SchemaNode(object):
         """Remaps prefix references (in paths, defaults, ...) to true module prefix.
         """
         raise NotImplementedError("SchemaNode.remap_prefix_references")
+
+    def qualify_if_feature(self, prefix: str) -> None:
+        """Add prefix to the feature names without prefix in the if-feature
+        expressions of this node and the nodes under it
+        """
+        pass
 
     def print_tree(self, include_grouping=False) -> str:
         r"""Print the tree representation for this schema node

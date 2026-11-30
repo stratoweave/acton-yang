@@ -302,33 +302,41 @@ def is_derived_from(identity: DIdentity, bases: list[DIdentity]) -> bool:
     return True
 
 
-def remap_path_prefix(path: str, old_prefix: str, new_prefix: str) -> str:
-    """Remap prefix in augment/deviation paths from old to new prefix
+def qualify_if_feature_expr(expr: str, prefix: str) -> str:
+    """Add prefix to the feature names without prefix in an if-feature
+    expression
 
-    Example: "/old:foo/old:bar/baz" -> "/new:foo/new:bar/baz"
+    Example: "a and (b:c or not d)" -> "p:a and (b:c or not p:d)"
     """
-    if old_prefix == new_prefix:
-        return path
-    elif old_prefix not in path:
-        return path
-
-    # Split path into segments
-    segments = path.split("/")
-    result = []
-
-    for segment in segments:
-        sp = segment.split(":", 1)
-        if len(sp) > 1:
-            prefix = sp[0]
-            name = sp[1]
-            if prefix == old_prefix:
-                result.append(new_prefix + ":" + name)
-            else:
-                result.append(segment)
+    tokens = expr.replace("(", " ( ").replace(")", " ) ").split()
+    res = []
+    for token in tokens:
+        if token in ["and", "or", "not", "(", ")"] or ":" in token:
+            res.append(token)
         else:
-            result.append(segment)
+            res.append(prefix + ":" + token)
+    return " ".join(res).replace("( ", "(").replace(" )", ")")
 
-    return "/".join(result)
+
+def remap_must_prefix(must: Must, old_prefix: str, new_prefix: str) -> Must:
+    """Return must with old_prefix remapped to new_prefix in its condition
+
+    Returns a new Must when the condition changes, since the same Must object
+    can be shared by several compiled nodes.
+    """
+    condition = remap_path_prefix(must.condition, old_prefix, new_prefix)
+    if condition == must.condition:
+        return must
+    return Must(condition,
+                description=must.description,
+                error_app_tag=must.error_app_tag,
+                error_message=must.error_message,
+                reference=must.reference,
+                exts=must.exts,
+                parent=must.parent,
+                mod=must.mod,
+                ns=must.ns,
+                pfx=must.pfx)
 
 
 def stmt_to_smodule(stmt):
