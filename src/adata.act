@@ -196,11 +196,22 @@ def from_adata(root: yschema.DRoot, data: MNode, loose: bool=False, root_path: l
 actor ToGdataPrevWrapper(wrapped: action(?ygdata.Node) -> None):
     """Convert adata to gdata and pass it to an update callback.
 
-    Keep the previously sent tree for reuse in the next conversion.
+    Keep the previously sent tree for reuse in the next conversion. A
+    caller that gives done has it called after wrapped has returned for
+    this tree, so the caller can send its next tree only then. done is
+    called also when the conversion or wrapped fails, so that the caller
+    can send again. A caller that gives no done does not wait.
     """
     var prev: ?ygdata.Container = None
 
-    def update(data: ?MNode) -> None:
-        new_data = data?.to_gdata(prev)
-        wrapped(new_data)
-        prev = new_data if isinstance(new_data, ygdata.Container) else None
+    def update(data: ?MNode, done: ?action() -> None=None) -> None:
+        try:
+            new_data = data?.to_gdata(prev)
+            prev = new_data if isinstance(new_data, ygdata.Container) else None
+            if done is not None:
+                await async wrapped(new_data)
+            else:
+                wrapped(new_data)
+        finally:
+            if done is not None:
+                done()
