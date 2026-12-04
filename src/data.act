@@ -91,7 +91,7 @@ def unwrap_key[T](name: str, val: ?T, spath) -> T:
     raise ValueError("Missing key value at {format_schema_path(spath)}: {name}")
 
 
-def coerce_integer_value[T(Ord,Show)](raw_value: value, schema_type: yschema.DTypeInteger[T], path: list[PathElement]) -> ?value:
+def coerce_integer_value[T(Ord,Show)](raw_value: value, schema_type: yschema.DTypeInteger[T]) -> ?value:
     if isinstance(raw_value, atom):
         builtin_type = schema_type.builtin_type
         if builtin_type in SIGNED_INT_TYPES:
