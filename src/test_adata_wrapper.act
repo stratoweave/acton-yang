@@ -1,0 +1,167 @@
+import testing
+
+import adata
+import gdata
+
+_NS = "urn:example:wrapper"
+_N = gdata.Id(_NS, "n")
+
+
+class _Counter(adata.MNode):
+    """A tree with one leaf n, converted by hand."""
+    n: int
+
+    mut def __init__(self, n: int):
+        self._ns = _NS
+        self.n = n
+
+    mut def to_gdata(self, prev: ?gdata.Container=None) -> gdata.Node:
+        return gdata.Container({_N: gdata.Leaf(self.n)})
+
+    mut def copy(self):
+        return _Counter(self.n)
+
+
+class _Broken(adata.MNode):
+    """A tree whose conversion fails."""
+    mut def __init__(self):
+        self._ns = _NS
+
+    mut def to_gdata(self, prev: ?gdata.Container=None) -> gdata.Node:
+        raise ValueError("cannot convert")
+
+    mut def copy(self):
+        return _Broken()
+
+
+def _n_of(tree: ?gdata.Node) -> int:
+    """Return the leaf n of a tree that the sink got, or -1 for None."""
+    if isinstance(tree, gdata.Container):
+        n = tree.get_opt_int(_N)
+        if n is not None:
+            return n
+    return -1
+
+
+actor _Sink(add: action(int) -> None):
+    """Report the n of each tree to add, without waiting for it. add is
+    the test actor's own method: its report reaches the test actor before
+    done only if the wrapper waited for store to return."""
+    def store(tree: ?gdata.Node) -> None:
+        add(_n_of(tree))
+
+
+actor _test_done_comes_after_the_sink_has_the_tree(t: testing.AsyncT):
+    var got: list[int] = []
+
+    def add(n: int) -> None:
+        got.append(n)
+
+    def done() -> None:
+        if got == [7]:
+            t.success()
+        else:
+            t.failure(AssertionError("expected [7] at done, got {got}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_Sink(add).store)
+        wrapper.update(_Counter(7), done)
+
+
+actor _test_a_caller_without_done_sends_as_before(t: testing.AsyncT):
+    """A caller that knows only the one-argument update. Its trees reach
+    the sink in order, before a later tree with done."""
+    var got: list[int] = []
+
+    def add(n: int) -> None:
+        got.append(n)
+
+    def done() -> None:
+        if got == [1, 2, -1, 3]:
+            t.success()
+        else:
+            t.failure(AssertionError("expected [1, 2, -1, 3] at done, got {got}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_Sink(add).store)
+        update: action(?adata.MNode) -> None = wrapper.update
+        update(_Counter(1))
+        update(_Counter(2))
+        update(None)
+        wrapper.update(_Counter(3), done)
+
+
+actor _test_done_paces_one_tree_at_a_time(t: testing.AsyncT):
+    """Send the next tree only from the done of the one before: at each
+    done the sink has had every tree sent so far, the last one included."""
+    var got: list[int] = []
+    var sent: list[int] = []
+    var wrapper: ?adata.ToGdataPrevWrapper = None
+
+    def add(n: int) -> None:
+        got.append(n)
+
+    def done() -> None:
+        if got != sent:
+            t.failure(AssertionError("expected {sent} at done, got {got}"))
+        elif len(sent) == 5:
+            t.success()
+        else:
+            send(len(sent) + 1)
+
+    def send(n: int) -> None:
+        sent.append(n)
+        w = wrapper
+        if w is not None:
+            w.update(_Counter(n), done)
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_Sink(add).store)
+        send(1)
+
+
+actor _test_done_comes_also_when_the_conversion_fails(t: testing.AsyncT):
+    """A tree that cannot be converted does not reach the sink, but its
+    done comes, and the caller can send the next tree."""
+    var got: list[int] = []
+    var dones = 0
+    var wrapper: ?adata.ToGdataPrevWrapper = None
+
+    def add(n: int) -> None:
+        got.append(n)
+
+    def done() -> None:
+        dones += 1
+        if dones == 1:
+            w = wrapper
+            if got != []:
+                t.failure(AssertionError("expected [] after the failed tree, got {got}"))
+            elif w is not None:
+                w.update(_Counter(5), done)
+        elif got == [5]:
+            t.success()
+        else:
+            t.failure(AssertionError("expected [5] at done, got {got}"))
+
+    proc def __startup__():
+        w = adata.ToGdataPrevWrapper(_Sink(add).store)
+        wrapper = w
+        w.update(_Broken(), done)
+
+
+actor _test_none_with_done(t: testing.AsyncT):
+    var got: list[int] = []
+
+    def add(n: int) -> None:
+        got.append(n)
+
+    def done() -> None:
+        if got == [4, -1]:
+            t.success()
+        else:
+            t.failure(AssertionError("expected [4, -1] at done, got {got}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_Sink(add).store)
+        wrapper.update(_Counter(4))
+        wrapper.update(None, done)
