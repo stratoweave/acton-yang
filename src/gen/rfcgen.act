@@ -974,7 +974,11 @@ snode_methods = {
                       status=self.status,
                       type=resolved_base_type,
                       units=self.units,
-                      exts=self.compile_exts(context))
+                      exts=self.compile_exts(context),
+                      # Keep the module that defines the typedef: DType.typedefs names it
+                      mod=self.mod,
+                      ns=self.ns,
+                      pfx=self.pfx)
 
         resolved_base_type.parent = new
 
