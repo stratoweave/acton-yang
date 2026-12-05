@@ -2330,28 +2330,50 @@ def _list_value_index(vals: list[LeafListEntry], target: LeafListEntry, start: i
     return None
 
 
-class _PathElement:
-    def __init__(self, name: ?Id=None, keys: ?dict[str, value]=None):
+class _GdataPath:
+    """The path of a node in a gdata tree, for error messages: the path of
+    its parent, and either the id of the node or, for a list entry, the
+    entry and the keys of the list. The root has neither.
+    """
+    parent: ?_GdataPath
+    name: ?Id
+    entry: ?Node
+    keys: list[Id]
+
+    def __init__(self, parent: ?_GdataPath, name: ?Id=None, entry: ?Node=None, keys: list[Id]=[]):
+        self.parent = parent
         self.name = name
+        self.entry = entry
         self.keys = keys
 
+    def child(self, name: Id) -> _GdataPath:
+        return _GdataPath(self, name)
 
-def _format_gdata_path(path: list[_PathElement]) -> str:
-    if len(path) == 0:
-        return "/"
-    path_str = ""
-    for elem in path:
-        elem_name = elem.name
-        if elem_name is not None:
-            path_str = path_str + "/" + elem_name.name
-        elem_keys = elem.keys
-        if elem_keys is not None and len(elem_keys) > 0:
-            predicates = ["{k}={repr_value(v)}" for k, v in elem_keys.items()]
-            path_str = path_str + "[" + ",".join(predicates) + "]"
-    return path_str
+    def list_entry(self, entry: Node, keys: list[Id]) -> _GdataPath:
+        return _GdataPath(self, entry=entry, keys=keys)
+
+    def segments(self) -> str:
+        parent = self.parent
+        res = parent.segments() if parent is not None else ""
+        name = self.name
+        if name is not None:
+            res += "/" + name.name
+        entry = self.entry
+        if entry is not None and len(self.keys) > 0:
+            predicates = ["{kn.name}={repr_value(entry.get_leaf(kn).val)}" for kn in self.keys]
+            res += "[" + ",".join(predicates) + "]"
+        return res
 
 
-def _merge_rec(a: Node, b: Node, path: list[_PathElement]) -> Node:
+def _format_gdata_path(path: ?_GdataPath) -> str:
+    if path is not None:
+        res = path.segments()
+        if len(res) > 0:
+            return res
+    return "/"
+
+
+def _merge_rec(a: Node, b: Node, path: ?_GdataPath) -> Node:
     if type(a) != type(b):
         raise ValueError("Cannot merge nodes of different types at {_format_gdata_path(path)}: {type(a)} != {type(b)}")
 
@@ -2372,7 +2394,7 @@ def _merge_rec(a: Node, b: Node, path: list[_PathElement]) -> Node:
                 j += 1
             elif ak == bk:
                 # Overlapping key
-                merged_child = _merge_rec(a_children[ak], b_children[bk], path + [_PathElement(ak)])
+                merged_child = _merge_rec(a_children[ak], b_children[bk], path?.child(ak))
                 result[ak] = merged_child
                 i += 1
                 j += 1
@@ -2396,7 +2418,7 @@ def _merge_rec(a: Node, b: Node, path: list[_PathElement]) -> Node:
                 else:
                     # Both appear in both sets at different positions, reorder scenario
                     # For simplicity, handle old's node first since we want to keep a's order.
-                    merged_child = _merge_rec(a_children[ak], b_children[ak], path + [_PathElement(ak)])
+                    merged_child = _merge_rec(a_children[ak], b_children[ak], path?.child(ak))
                     result[ak] = merged_child
                     i += 1
                     # We don't advance j here because we haven't handled bk yet.
@@ -2408,7 +2430,7 @@ def _merge_rec(a: Node, b: Node, path: list[_PathElement]) -> Node:
             # If ak also in b but we haven't handled it yet, merge it now.
             # Otherwise just take it from a.
             if ak in b_children:
-                merged_child = _merge_rec(a_children[ak], b_children[ak], path + [_PathElement(ak)])
+                merged_child = _merge_rec(a_children[ak], b_children[ak], path?.child(ak))
                 result[ak] = merged_child
             else:
                 result[ak] = a_children[ak]
@@ -2460,7 +2482,7 @@ def _merge_rec(a: Node, b: Node, path: list[_PathElement]) -> Node:
         for k, a_elem in a.elements.items():
             b_elem = b.elements.get(k)
             if b_elem is not None:
-                merged_elem = _merge_rec(a_elem, b_elem, path + [_PathElement(keys=a_elem.key_values(a.keys))])
+                merged_elem = _merge_rec(a_elem, b_elem, path?.list_entry(a_elem, a.keys))
                 if isinstance(merged_elem, Container):
                     elements[k] = merged_elem
                 else:
@@ -2488,10 +2510,13 @@ def _merge_rec(a: Node, b: Node, path: list[_PathElement]) -> Node:
 
 
 def merge(a: Node, b: Node) -> Node:
-    return _merge_rec(a, b, [])
+    try:
+        return _merge_rec(a, b, None)
+    except ValueError:
+        return _merge_rec(a, b, _GdataPath(None))
 
 
-def _diff_rec(old: ?Node, new: Node, path: list[_PathElement]) -> ?Node:
+def _diff_rec(old: ?Node, new: Node, path: ?_GdataPath) -> ?Node:
     if old is None:
         return new
 
@@ -2513,7 +2538,7 @@ def _diff_rec(old: ?Node, new: Node, path: list[_PathElement]) -> ?Node:
         for k,nchild in new_children.items():
             if k in old_children:
                 ochild = old_children[k]
-                child_diff = _diff_rec(ochild, nchild, path + [_PathElement(k)])
+                child_diff = _diff_rec(ochild, nchild, path?.child(k))
                 if child_diff is not None:
                     result[k] = child_diff
             else:
@@ -2530,7 +2555,7 @@ def _diff_rec(old: ?Node, new: Node, path: list[_PathElement]) -> ?Node:
 
     # Helper function for diffing list elements (specialized Container nodes)
     # that *must* always include the key leaf children
-    def diff_list_element(old_element: Node, new_element: Node, keys: list[Id], elem_path: list[_PathElement]) -> ?Node:
+    def diff_list_element(old_element: Node, new_element: Node, keys: list[Id], elem_path: ?_GdataPath) -> ?Node:
         # Diff of element Container nodes will only contain the actual
         # differences, skipping keys which are equal in both
         entry_diff = _diff_rec(old_element, new_element, elem_path)
@@ -2547,7 +2572,7 @@ def _diff_rec(old: ?Node, new: Node, path: list[_PathElement]) -> ?Node:
         for k, oe in old_list.elements.items():
             ne = new_list.elements.get(k)
             if ne is not None:
-                elem_diff = diff_list_element(oe, ne, old_list.keys, path + [_PathElement(keys=oe.key_values(old_list.keys))])
+                elem_diff = diff_list_element(oe, ne, old_list.keys, path?.list_entry(oe, old_list.keys))
                 if elem_diff is not None:
                     result[k] = elem_diff
             else:
@@ -2577,8 +2602,7 @@ def _diff_rec(old: ?Node, new: Node, path: list[_PathElement]) -> ?Node:
 
             if ok == nk:
                 # same element key
-                key_values = old_map[ok].key_values(old_list.keys)
-                elem_diff = diff_list_element(old_map[ok], new_map[nk], old_list.keys, path + [_PathElement(keys=key_values)])
+                elem_diff = diff_list_element(old_map[ok], new_map[nk], old_list.keys, path?.list_entry(old_map[ok], old_list.keys))
                 if elem_diff is not None:
                     result[ok] = elem_diff
                     order.append(ok)
@@ -2732,7 +2756,10 @@ def _diff_rec(old: ?Node, new: Node, path: list[_PathElement]) -> ?Node:
 
 
 def diff(old: ?Node, new: Node) -> ?Node:
-    return _diff_rec(old, new, [])
+    try:
+        return _diff_rec(old, new, None)
+    except ValueError:
+        return _diff_rec(old, new, _GdataPath(None))
 
 
 def _wildcard_match(pattern: str, s: str) -> bool:
@@ -3271,7 +3298,7 @@ def prune(data: ?Node, filt: FNode) -> ?Node:
 
 
 # TODO: Can we make patch return a Node instead of ?Node?
-def _patch_rec(old: ?Node, p: ?Node, path: list[_PathElement]) -> ?Node:
+def _patch_rec(old: ?Node, p: ?Node, path: ?_GdataPath) -> ?Node:
     if p is None:
         return old
 
@@ -3353,7 +3380,7 @@ def _patch_rec(old: ?Node, p: ?Node, path: list[_PathElement]) -> ?Node:
             cpatch = p.children[key]
             if key in new_children:
                 # Patch existing child
-                res = _patch_rec(new_children[key], cpatch, path + [_PathElement(key)])
+                res = _patch_rec(new_children[key], cpatch, path?.child(key))
                 if res is not None:
                     new_children[key] = res
                 else:
@@ -3363,7 +3390,7 @@ def _patch_rec(old: ?Node, p: ?Node, path: list[_PathElement]) -> ?Node:
                 # ops are sanitized (remove->noop, create->merge,
                 # delete->data-missing). Yields a "declarative" gdata tree
                 # without imperative operations.
-                res = _patch_rec(None, cpatch, path + [_PathElement(key)])
+                res = _patch_rec(None, cpatch, path?.child(key))
                 if res is not None:
                     new_children[key] = res
 
@@ -3394,11 +3421,10 @@ def _patch_rec(old: ?Node, p: ?Node, path: list[_PathElement]) -> ?Node:
                     del elements[k]
                 else:
                     # TODO: structured error (error-tag, ...)
-                    pelem_path = path + [_PathElement(keys=pelem.key_values(p.keys))]
-                    raise ValueError("data-missing: list element does not exist at {_format_gdata_path(pelem_path)}")
+                    raise ValueError("data-missing: list element does not exist at {_format_gdata_path(path?.list_entry(pelem, p.keys))}")
             else:
                 oelem = elements.get(k)
-                elem_path = path + [_PathElement(keys=pelem.key_values(p.keys))]
+                elem_path = path?.list_entry(pelem, p.keys)
                 if oelem is not None:
                     # Patch existing element
                     res = _patch_rec(oelem, pelem, elem_path)
@@ -3485,7 +3511,10 @@ def _patch_rec(old: ?Node, p: ?Node, path: list[_PathElement]) -> ?Node:
 
 
 def patch(old: ?Node, p: ?Node) -> ?Node:
-    return _patch_rec(old, p, [])
+    try:
+        return _patch_rec(old, p, None)
+    except ValueError:
+        return _patch_rec(old, p, _GdataPath(None))
 
 
 SUB_ON_CHANGE = "on_change"
@@ -3966,13 +3995,17 @@ def _test_optional_leaflist_getters_keep_values():
 
 
 def _test_format_gdata_path():
-    path = [
-        _PathElement(Id("", "config")),
-        _PathElement(Id("", "interfaces")),
-        _PathElement(keys={"name": "eth0", "vlan": u64(100)}),
-        _PathElement(Id("", "ipv4")),
-        _PathElement(keys={"ip": "10.0.0.1", "prefix": u64(24)})
-    ]
+    name = Id("", "name")
+    vlan = Id("", "vlan")
+    ip = Id("", "ip")
+    prefix = Id("", "prefix")
+    interface = Container({name: Leaf("eth0"), vlan: Leaf(u64(100))})
+    address = Container({ip: Leaf("10.0.0.1"), prefix: Leaf(u64(24))})
+    path = _GdataPath(None, Id("", "config"))
+    path = _GdataPath(path, Id("", "interfaces"))
+    path = _GdataPath(path, entry=interface, keys=[name, vlan])
+    path = _GdataPath(path, Id("", "ipv4"))
+    path = _GdataPath(path, entry=address, keys=[ip, prefix])
     testing.assertEqual("/config/interfaces[name='eth0',vlan=100]/ipv4[ip='10.0.0.1',prefix=24]", _format_gdata_path(path))
 
 
