@@ -9,7 +9,7 @@ import schema as yschema
 
 
 extension dict[A(Hashable), B] (YangData):
-    def take_container(self, schema: yschema.DContainer, ns_qualified: bool, path: list[PathElement]=[]) -> ?(op: ?str, val: ?value):
+    def take_container(self, schema: yschema.DContainer, ns_qualified: bool, path: list[PathElement]) -> ?(op: ?str, val: ?value):
         if isinstance(self, dict):  # This test is only needed because of a temporary shortcoming of the type-checker
             maybe = None
             # For cross-namespace children, only accept module-qualified keys
@@ -21,8 +21,7 @@ extension dict[A(Hashable), B] (YangData):
                 return (op=None, val=maybe)
         return None
 
-    def take_list(self, schema: yschema.DList, ns_qualified: bool, path: list[PathElement]=[]) -> list[(op: ?str, key: dict[str, value], val: value)]:
-        new_path = path + [PathElement(schema)]
+    def take_list(self, schema: yschema.DList, ns_qualified: bool, path: list[PathElement]) -> list[(op: ?str, key: dict[str, value], val: value)]:
         if isinstance(self, dict):  # This test is only needed because of a temporary shortcoming of the type-checker
             lv = None
             if ns_qualified and schema.module is not None and schema.module != "":
@@ -36,12 +35,11 @@ extension dict[A(Hashable), B] (YangData):
                 # YangData extension only works as long as 'take_list' is invoked on a dict that maps the given name
                 # to a list of dicts, that in turn maps strings to optional values. None of this is checked statically!
                 def key_values(element_data: dict[str, ?value]) -> dict[str, value]:
-                    return {k: unwrap_key(k, element_data.get(k), new_path) for k in schema.key}
+                    return {k: unwrap_key(k, element_data.get(k), path, schema) for k in schema.key}
                 return [(op=None, key=key_values(le), val=le) for le in lv]
         return []
 
-    def take_leaf(self, root: yschema.DRoot, schema: yschema.DLeaf, ns_qualified: bool, path: list[PathElement]=[]) -> ?(op: ?str, val: ?value):
-        new_path = path + [PathElement(schema)]
+    def take_leaf(self, root: yschema.DRoot, schema: yschema.DLeaf, ns_qualified: bool, path: list[PathElement]) -> ?(op: ?str, val: ?value):
         if isinstance(self, dict):  # This test is only needed because of a temporary shortcoming of the type-checker
             if ns_qualified and schema.module is not None and schema.module != "":
                 member = f"{schema.module}:{schema.name}"
@@ -50,10 +48,10 @@ extension dict[A(Hashable), B] (YangData):
             # The `null` JSON value is stored as `None` in the this dict, so we
             # still pass it through the validator (to reject it ...)
             if member in self:
-                return (op=None, val=try_parse_json_value(self[member], schema, schema.type, new_path, root))
+                return (op=None, val=try_parse_json_value(self[member], schema, schema.type, path, root))
         return None
 
-    def take_leaflist(self, root: yschema.DRoot, schema: yschema.DLeafList, ns_qualified: bool, path: list[PathElement]=[]) -> list[(op: ?str, val: ?value)]:
+    def take_leaflist(self, root: yschema.DRoot, schema: yschema.DLeafList, ns_qualified: bool, path: list[PathElement]) -> list[(op: ?str, val: ?value)]:
         values: list[(op: ?str, val: ?value)] = []
         if isinstance(self, dict):  # This test is only needed because of a temporary shortcoming of the type-checker
             leaflist_data = None
@@ -62,9 +60,8 @@ extension dict[A(Hashable), B] (YangData):
             else:
                 leaflist_data = self.get(schema.name)
             if isinstance(leaflist_data, list):
-                new_path = path + [PathElement(schema)]
                 for item in leaflist_data:
-                    tv = try_parse_json_value(item, schema, schema.type, new_path, root)
+                    tv = try_parse_json_value(item, schema, schema.type, path, root)
                     if tv is not None:
                         values.append((op=None, val=tv))
         return values
@@ -78,9 +75,8 @@ def try_parse_json_value(leaf_value: ?value, schema_node: yschema.DNodeLeaf, sch
         by the first member type that accepts it.
 
     Errors:
-        Raises YangValidationError with a message including the formatted
-        schema path (from the path parameter) and a textual description of the
-        expected type (including range constraints if present).
+        Raises YangValidationError at path + [PathElement(schema_node)], where path
+        is the schema path of the parent of schema_node.
     """
     if isinstance(schema_type, yschema.DTypeUnion):
         for alt_type in schema_type.types:
@@ -88,12 +84,12 @@ def try_parse_json_value(leaf_value: ?value, schema_node: yschema.DNodeLeaf, sch
                 return try_parse_json_value(leaf_value, schema_node, alt_type, path, root)
             except YangValidationError:
                 continue
-        raise YangValidationError(path, schema_type, leaf_value)
+        raise YangValidationError(path + [PathElement(schema_node)], schema_type, leaf_value)
     elif isinstance(schema_type, yschema.DTypeEmpty):
         # Empty leaf JSON encoding: [null]
         if isinstance(leaf_value, list) and len(leaf_value) == 1 and leaf_value[0] is None:
             return ygdata.Present()
-        raise YangValidationError(path, schema_type, leaf_value)
+        raise YangValidationError(path + [PathElement(schema_node)], schema_type, leaf_value)
 
     if leaf_value is not None:
         val: ?value = None
@@ -101,9 +97,9 @@ def try_parse_json_value(leaf_value: ?value, schema_node: yschema.DNodeLeaf, sch
             val = leaf_value
         elif isinstance(schema_type, yschema.DTypeInteger):
             if isinstance(leaf_value, atom):
-                val = coerce_integer_value(leaf_value, schema_type, path)
+                val = coerce_integer_value(leaf_value, schema_type)
             else:
-                raise YangValidationError(path, schema_type, leaf_value)
+                raise YangValidationError(path + [PathElement(schema_node)], schema_type, leaf_value)
         elif isinstance(schema_type, yschema.DTypeEnum):
             val = leaf_value
         elif isinstance(schema_type, yschema.DTypeDecimal64):
@@ -142,7 +138,7 @@ def try_parse_json_value(leaf_value: ?value, schema_node: yschema.DNodeLeaf, sch
             target_type = schema_type.target_type
             if target_type is not None:
                 return try_parse_json_value(leaf_value, schema_node, target_type, path, root)
-            raise YangValidationError(path, schema_type, leaf_value)
+            raise YangValidationError(path + [PathElement(schema_node)], schema_type, leaf_value)
         elif isinstance(schema_type, yschema.DTypeInstanceIdentifier):
             val = leaf_value
         elif isinstance(schema_type, yschema.DTypeBits):
@@ -150,14 +146,14 @@ def try_parse_json_value(leaf_value: ?value, schema_node: yschema.DNodeLeaf, sch
                 try:
                     val = schema_type.canonical_bits(leaf_value.split(" "))
                 except ValueError:
-                    raise YangValidationError(path, schema_type, leaf_value)
+                    raise YangValidationError(path + [PathElement(schema_node)], schema_type, leaf_value)
             else:
-                raise YangValidationError(path, schema_type, leaf_value)
+                raise YangValidationError(path + [PathElement(schema_node)], schema_type, leaf_value)
 
         if val is not None and schema_type.validate_value(val):
             return val
 
-    raise YangValidationError(path, schema_type, leaf_value)
+    raise YangValidationError(path + [PathElement(schema_node)], schema_type, leaf_value)
 
 
 def from_json(root: yschema.DRoot, data: dict[str, ?value], loose: bool=False, root_path: list[str]=[], prev: ?ygdata.Container=None) -> ygdata.Container:

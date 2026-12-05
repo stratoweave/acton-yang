@@ -85,13 +85,13 @@ def format_schema_path(path: list[PathElement]) -> str:
 
 
 
-def unwrap_key[T](name: str, val: ?T, spath) -> T:
+def unwrap_key[T](name: str, val: ?T, path: list[PathElement], schema: yschema.DList) -> T:
     if val is not None:
         return val
-    raise ValueError("Missing key value at {format_schema_path(spath)}: {name}")
+    raise ValueError("Missing key value at {format_schema_path(path + [PathElement(schema)])}: {name}")
 
 
-def coerce_integer_value[T(Ord,Show)](raw_value: value, schema_type: yschema.DTypeInteger[T], path: list[PathElement]) -> ?value:
+def coerce_integer_value[T(Ord,Show)](raw_value: value, schema_type: yschema.DTypeInteger[T]) -> ?value:
     if isinstance(raw_value, atom):
         builtin_type = schema_type.builtin_type
         if builtin_type in SIGNED_INT_TYPES:
@@ -110,7 +110,12 @@ protocol YangData:
     """Protocol for YANG data nodes
 
     Provides a uniform interface for extracting data from different data formats
-    that can carry YANG-modeled data, like XML and JSON
+    that can carry YANG-modeled data, like XML and JSON.
+
+    Each take_* method reads the child that the schema node names, in the data
+    at the given path. For invalid data it raises an error at the path of
+    that child, path + [PathElement(schema)]. from_data changes the path as
+    it reads on, so a take_* method that keeps the path must copy it.
     """
     # TODO: can value implement YangData? Yes, once Acton supports recursive protocol definitions ...
     take_container: mut(yschema.DContainer, bool, list[PathElement]) -> ?(op: ?str, val: ?value)
@@ -202,10 +207,11 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
                   at some inner node. For example, if root_path=["mod:c1", "c2"],
                   the function will navigate from s through c1 and c2 before starting
                   to parse the actual data.
-        spath: Accumulated schema path as list[PathElement], including list key
-               predicates when descending into list elements. This is passed to
-               YangData.take_* so that any validation errors can render full,
-               human-friendly paths (e.g., /c1/l2[k1='A']/v1).
+        spath: The schema path of s, with the key values of each list entry.
+               from_data_recursive appends a child while it reads the child
+               and removes it after, so spath is the same on return. It
+               is passed to YangData.take_* so that validation errors render
+               full paths (e.g., /c1/l2[k1='A']/v1).
         op: The NETCONF operation on s, if any. A remove or delete of a list
             element reads only the keys.
         prev: The node a previous call produced for schema+root_path
@@ -217,13 +223,16 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
     """
 
     # Navigate to root path if specified
-    if root_path != [] and len(spath) -1 < len(root_path):
+    if len(root_path) > 0 and len(spath) - 1 < len(root_path):
         next = root_path[len(spath) - 1]
 
         local_name, module = parse_qualified_name(next)
         child = s.get(local_name, module=module, allow_unqualified=False)
         if isinstance(child, yschema.DNodeInner):
-            return from_data_recursive(root, child, data, type_narrower, loose, set_ns, root_path, spath + [PathElement(child)], prev=prev)
+            spath.append(PathElement(child))
+            node = from_data_recursive(root, child, data, type_narrower, loose, set_ns, root_path, spath, prev=prev)
+            spath.pop()
+            return node
         raise ValueError("Node at {format_schema_path(spath + [PathElement(child)])} is not inner: {type(child)}")
 
     # Callers are unlikely to pass in prev when parsing payloads with operations
@@ -247,9 +256,6 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
         if not (isinstance(child, yschema.DNodeLeaf) or isinstance(child, yschema.DContainer) or isinstance(child, yschema.DList)):
             continue
 
-        def path_with_child(k=None):
-            return spath + [PathElement(child, k)]
-
         # Determine namespace (only include if different from parent)
         ns = None
         mod = None
@@ -262,7 +268,9 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
             if opval is not None:
                 val = type_narrower(opval.val)
                 prev_cchild = prev_children.get(child.gname)
-                cchild = from_data_recursive(root, child, val, type_narrower, loose, set_ns=s.namespace != child.namespace, root_path=root_path, spath=path_with_child(), op=opval.op, prev=prev_cchild)
+                spath.append(PathElement(child))
+                cchild = from_data_recursive(root, child, val, type_narrower, loose, set_ns=s.namespace != child.namespace, root_path=root_path, spath=spath, op=opval.op, prev=prev_cchild)
+                spath.pop()
                 # Drop an empty non-presence container, keep op wrappers
                 if isinstance(cchild, ygdata.Container):
                     keep = cchild.presence or len(cchild.children) > 0
@@ -277,7 +285,7 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
                 # mandatory content, then raise an error in strict mode.
                 if not loose and isinstance(child, yschema.DContainer) and not child.presence:
                     if has_mandatory_content(child):
-                        raise ValueError("Error reading {format_schema_path(path_with_child())}: Cannot find child node with name {child.name}")
+                        raise ValueError("Error reading {format_schema_path(spath + [PathElement(child)])}: Cannot find child node with name {child.name}")
 
         elif isinstance(child, yschema.DList):
             list_val = data.take_list(child, s.namespace != child.namespace, spath)
@@ -293,7 +301,9 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
                 elif isinstance(prev_list, ygdata.KeylessList) and i < len(prev_list.elements):
                     prev_element = prev_list.elements[i]
 
-                list_element = from_data_recursive(root, child, element_data, type_narrower, loose, set_ns=False, root_path=root_path, spath=path_with_child(element.key), op=element.op, prev=prev_element)
+                spath.append(PathElement(child, element.key))
+                list_element = from_data_recursive(root, child, element_data, type_narrower, loose, set_ns=False, root_path=root_path, spath=spath, op=element.op, prev=prev_element)
+                spath.pop()
                 list_elements.append(list_element)
                 if not (prev_element is not None and _same_node(list_element, prev_element)):
                     list_changed = True
@@ -324,7 +334,7 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
                             entries.append(ygdata.LeafListEntryMerge(iv))
                 if len(entries) == 0 and not yschema.is_optional_arg_yang_leaf(child, loose):
                     # Missing leaf-list value
-                    raise ValueError("Error reading {format_schema_path(path_with_child())}: Missing non-optional leaf-list value")
+                    raise ValueError("Error reading {format_schema_path(spath + [PathElement(child)])}: Missing non-optional leaf-list value")
                 if len(entries) > 0:
                     prev_child = prev_children.get(child.gname)
                     if isinstance(prev_child, ygdata.LeafList) and prev_child.entries == entries:
@@ -334,7 +344,7 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
                         changed = True
             elif not yschema.is_optional_arg_yang_leaf(child, loose):
                 # Missing leaf-list value
-                raise ValueError("Error reading {format_schema_path(path_with_child())}: Missing non-optional leaf-list value")
+                raise ValueError("Error reading {format_schema_path(spath + [PathElement(child)])}: Missing non-optional leaf-list value")
 
         elif isinstance(child, yschema.DLeaf):
             typed = data.take_leaf(root, child, s.namespace != child.namespace, spath)
@@ -365,9 +375,9 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
                     changed = True
             elif not yschema.is_optional_arg_yang_leaf(child, loose):
                 # Missing leaf value
-                raise ValueError("Error reading {format_schema_path(path_with_child())}: Cannot find child node with name {child.name}")
+                raise ValueError("Error reading {format_schema_path(spath + [PathElement(child)])}: Cannot find child node with name {child.name}")
         else:
-            raise ValueError(f"Unknown schema node type at {format_schema_path(path_with_child())}: {child}")
+            raise ValueError(f"Unknown schema node type at {format_schema_path(spath + [PathElement(child)])}: {child}")
 
     presence = False
     ns_out = None

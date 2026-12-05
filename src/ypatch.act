@@ -379,7 +379,7 @@ def edit_to_gdata(root: yschema.DRoot, e: Edit) -> gdata.Node:
         n = len(pe)
         llnode = pe[n - 1].node
         if isinstance(llnode, yschema.DLeafList):
-            parsed = try_parse_xml_value(std.uri.unquote(raw_value), llnode, llnode.type, pe, [], root)
+            parsed = try_parse_xml_value(std.uri.unquote(raw_value), llnode, llnode.type, pe[:-1], [], root)
             if parsed is not None:
                 if rop == OP_REMOVE:
                     entry: gdata.LeafListEntry = gdata.LeafListEntryRemove(parsed)
@@ -411,7 +411,7 @@ def edit_to_gdata(root: yschema.DRoot, e: Edit) -> gdata.Node:
         inner: gdata.Node = gdata.Absent()
         if rop != OP_REMOVE:
             v = e.value!   # merge/create/replace require a value (RFC 8072 §2.5)
-            parsed = try_parse_xml_value(norm_text(v), terminal, terminal.type, pe, v.nsdefs, root)
+            parsed = try_parse_xml_value(norm_text(v), terminal, terminal.type, pe[:-1], v.nsdefs, root)
             if parsed is not None:
                 inner = gdata.Leaf(parsed, ns=lns, module=lmod)
             else:
