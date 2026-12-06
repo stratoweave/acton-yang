@@ -330,6 +330,17 @@ def _test_leafref_target_type_adata():
     return gd.prsrc()
 
 
+def _test_error_path_adata_leaf_range():
+    """Error path of an invalid adata leaf ends at the leaf"""
+    s = _leafref_uint_dnode()
+    ad = _test_leafref_root(_test_leafref_c(300, 7, [7]))
+    try:
+        yadata.from_adata(s, ad)
+    except ValueError as err:
+        return str(err)
+    raise AssertionError("Expected error not raised")
+
+
 def _test_root_path():
     """Test root_path argument for navigating to nested containers"""
     y1 = r"""module acme-y1 {
@@ -857,6 +868,32 @@ def _test_json_path_list():
       }, ns='urn:example:y1', module='y1')
     })
     testing.assertEqual(gd.prsrc(), expected.prsrc())
+
+
+def _test_json_path_list_error_path():
+    """An invalid value in a list entry body is reported at its full path, keys included"""
+    y1 = r"""module y1 {
+  namespace "urn:example:y1";
+  prefix y1;
+
+  container c1 {
+    list l1 {
+      key name;
+      leaf name { type string; }
+      container inner {
+        leaf data { type uint8; }
+      }
+    }
+  }
+}"""
+
+    s = yang.compile([y1])
+    try:
+        from_json_path(s, {"y1:l1": [{"name": "test", "inner": {"data": 300}}]}, ["y1:c1", "l1", "test"])
+    except YangValidationError as err:
+        testing.assertEqual("Invalid value at /c1/l1[name='test']/inner/data: '300' - expected uint8 with range 0..255", str(err))
+        return
+    testing.error("Expected YangValidationError not raised")
 
 
 def _test_json_path_remove():

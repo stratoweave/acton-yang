@@ -6,7 +6,7 @@ import lib as yang
 import data as ydata
 from identityref import Identityref, PartialIdentityref
 from type import Decimal
-from data import from_data, YangData, PathElement, YangValidationError
+from data import from_data, YangData, PathElement, YangValidationError, format_schema_path
 from data import coerce_integer_value, unwrap_key
 from data import OP_CREATE, OP_DELETE, OP_REMOVE, OP_REPLACE, OP_MERGE
 import gdata as ygdata
@@ -129,7 +129,7 @@ def _test_get_nc_op_pref_ancestor():
 
 
 extension xml.Node (YangData):
-    def take_container(self, schema: yschema.DContainer, ns_qualified: bool, path: list[PathElement]=[]) -> ?(op: str, val: ?value):
+    def take_container(self, schema: yschema.DContainer, ns_qualified: bool, path: list[PathElement]) -> ?(op: str, val: ?value):
         """Return the container element and its NETCONF operation.
 
         A container element can occur more than once in the same parent. For
@@ -147,43 +147,40 @@ extension xml.Node (YangData):
         for node in nodes:
             node_op = _get_netconf_operation(node)
             if node_op != op:
-                raise ValueError("Repeated container {ydata.format_schema_path(path + [PathElement(schema)])} has different operations: {op}, {node_op}")
+                raise ValueError("Repeated container {format_schema_path(path + [PathElement(schema)])} has different operations: {op}, {node_op}")
             children.extend(node.children)
         merged = xml.Node(first.tag, nsdefs=first.nsdefs, prefix=first.prefix, attributes=first.attributes, children=children, text=first.text)
         return (op=op, val=merged)
 
-    def take_list(self, schema: yschema.DList, ns_qualified: bool, path: list[PathElement]=[]) -> list[(op: str, key: dict[str, value], val: value)]:
-        new_path = path + [PathElement(schema)]
+    def take_list(self, schema: yschema.DList, ns_qualified: bool, path: list[PathElement]) -> list[(op: str, key: dict[str, value], val: value)]:
         elements = ygdata.get_xml_children(self, schema.name, schema.namespace if ns_qualified else None)
 
         def extract_key(element_data):
             key_values = {}
             for key_name in schema.key:
-                key_node = unwrap_key(key_name, ygdata.get_xml_opt_child(element_data, key_name, None), new_path)
+                key_node = unwrap_key(key_name, ygdata.get_xml_opt_child(element_data, key_name, None), path, schema)
                 key_values[key_name] = norm_text(key_node)
             return key_values
 
         return [(op=_get_netconf_operation(e), key=extract_key(e), val=e) for e in elements]
 
-    mut def take_leaf(self, root: yschema.DRoot, schema: yschema.DLeaf, ns_qualified: bool, path: list[PathElement]=[]) -> ?(op: str, val: ?value):
-        new_path = path + [PathElement(schema)]
+    mut def take_leaf(self, root: yschema.DRoot, schema: yschema.DLeaf, ns_qualified: bool, path: list[PathElement]) -> ?(op: str, val: ?value):
         maybe_node = ygdata.get_xml_opt_child(self, schema.name, schema.namespace if ns_qualified else None)
         if maybe_node is not None:
             op = _get_netconf_operation(maybe_node)
             if op == OP_REMOVE or op == OP_DELETE:
                 return (op=op, val=None)
-            return (op=op, val=try_parse_xml_value(norm_text(maybe_node), schema, schema.type, new_path, maybe_node.nsdefs, root))
+            return (op=op, val=try_parse_xml_value(norm_text(maybe_node), schema, schema.type, path, maybe_node.nsdefs, root))
         else:
             return None
 
-    def take_leaflist(self, root: yschema.DRoot, schema: yschema.DLeafList, ns_qualified: bool, path: list[PathElement]=[]) -> list[(op: str, val: ?value)]:
-        new_path = path + [PathElement(schema)]
+    def take_leaflist(self, root: yschema.DRoot, schema: yschema.DLeafList, ns_qualified: bool, path: list[PathElement]) -> list[(op: str, val: ?value)]:
         values: list[(op: str, val: ?value)] = []
         children = ygdata.get_xml_children(self, schema.name, schema.namespace if ns_qualified else None)
         for child in children:
             if isinstance(child, xml.Node):
                 op = _get_netconf_operation(child)
-                values.append((op=op, val=try_parse_xml_value(norm_text(child), schema, schema.type, new_path, child.nsdefs, root)))
+                values.append((op=op, val=try_parse_xml_value(norm_text(child), schema, schema.type, path, child.nsdefs, root)))
         return values
 
 
@@ -201,9 +198,8 @@ def try_parse_xml_value(text_value: ?str, schema_node: yschema.DNodeLeaf, schema
         by the first member type that accepts the text.
 
     Errors:
-        Raises YangValidationError with a message including the formatted
-        schema path (from the path parameter) and a textual description of the
-        expected type (including range constraints if present).
+        Raises YangValidationError at path + [PathElement(schema_node)], where path
+        is the schema path of the parent of schema_node.
     """
     if isinstance(schema_type, yschema.DTypeUnion):
         for alt_type in schema_type.types:
@@ -212,11 +208,11 @@ def try_parse_xml_value(text_value: ?str, schema_node: yschema.DNodeLeaf, schema
             except YangValidationError:
                 continue
         if text_value is not None:
-            raise YangValidationError(path, schema_type, text_value)
+            raise YangValidationError(path + [PathElement(schema_node)], schema_type, text_value)
         return None
     elif isinstance(schema_type, yschema.DTypeEmpty):
         if text_value is not None and len(text_value) != 0:
-            raise YangValidationError(path, schema_type, text_value)
+            raise YangValidationError(path + [PathElement(schema_node)], schema_type, text_value)
         return ygdata.Present()
 
     if text_value is not None:
@@ -224,7 +220,7 @@ def try_parse_xml_value(text_value: ?str, schema_node: yschema.DNodeLeaf, schema
         if isinstance(schema_type, yschema.DTypeString):
             val = text_value
         elif isinstance(schema_type, yschema.DTypeInteger):
-            val = coerce_integer_value(text_value, schema_type, path)
+            val = coerce_integer_value(text_value, schema_type)
         elif isinstance(schema_type, yschema.DTypeEnum):
             val = text_value
         elif isinstance(schema_type, yschema.DTypeDecimal64):
@@ -248,19 +244,19 @@ def try_parse_xml_value(text_value: ?str, schema_node: yschema.DNodeLeaf, schema
             target_type = schema_type.target_type
             if target_type is not None:
                 return try_parse_xml_value(text_value, schema_node, target_type, path, nsdefs, root)
-            raise YangValidationError(path, schema_type, text_value)
+            raise YangValidationError(path + [PathElement(schema_node)], schema_type, text_value)
         elif isinstance(schema_type, yschema.DTypeInstanceIdentifier):
             val = text_value
         elif isinstance(schema_type, yschema.DTypeBits):
             try:
                 val = schema_type.canonical_bits(text_value.split(" "))
             except ValueError:
-                raise YangValidationError(path, schema_type, text_value)
+                raise YangValidationError(path + [PathElement(schema_node)], schema_type, text_value)
 
         if val is not None and schema_type.validate_value(val):
             return val
 
-        raise YangValidationError(path, schema_type, text_value)
+        raise YangValidationError(path + [PathElement(schema_node)], schema_type, text_value)
 
     return None
 
@@ -299,7 +295,7 @@ def _filter_value_match(root: yschema.DRoot, schema_leaf: yschema.DNodeLeaf, xml
     text_val = expect(text, "filter value")
     if "*" in text_val:
         return ygdata.VWildcard(text_val)
-    return try_parse_xml_value(text_val, schema_leaf, schema_leaf.type, spath, xml_leaf.nsdefs, root)
+    return try_parse_xml_value(text_val, schema_leaf, schema_leaf.type, spath[:-1], xml_leaf.nsdefs, root)
 
 
 def _filter_schema_child(s: yschema.DNodeInner, n: xml.Node) -> yschema.DNode:
