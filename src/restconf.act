@@ -36,10 +36,11 @@ def _resolve_path_key_leaf(list_node: yschema.DList, key_name: str, path: list[P
 
 
 def _coerce_path_key_value(root: yschema.DRoot, key_leaf: yschema.DNodeLeaf, raw_value: ?value, path: list[PathElement]) -> value:
-    typed_value = try_parse_json_value(raw_value, key_leaf, key_leaf.type, path[:-1], root)
+    """Parse the value of key_leaf of the list at path."""
+    typed_value = try_parse_json_value(raw_value, key_leaf, key_leaf.type, path, root)
     if typed_value is not None:
         return typed_value
-    raise YangValidationError(path, key_leaf.type, raw_value)
+    raise YangValidationError(path + [PathElement(key_leaf)], key_leaf.type, raw_value)
 
 
 def resolve_path(root: yschema.DRoot, path: list[str]) -> list[PathElement]:
@@ -76,10 +77,10 @@ def resolve_path(root: yschema.DRoot, path: list[str]) -> list[PathElement]:
                 if len(key_strs) != len(child.key):
                     raise ValueError("Invalid list key values at {format_schema_path(result + [PathElement(child)])}: expected {len(child.key)} value(s), got {len(key_strs)}")
                 keys_dict = {}
+                list_path = result + [PathElement(child)]
                 for key_name, key_val in zip(child.key, key_strs):
-                    key_leaf = _resolve_path_key_leaf(child, key_name, result + [PathElement(child)])
-                    key_path = result + [PathElement(child), PathElement(key_leaf)]
-                    keys_dict[key_name] = _coerce_path_key_value(root, key_leaf, key_val, key_path)
+                    key_leaf = _resolve_path_key_leaf(child, key_name, list_path)
+                    keys_dict[key_name] = _coerce_path_key_value(root, key_leaf, key_val, list_path)
                 result.append(PathElement(child, keys=keys_dict))
             else:
                 # TODO: oper data lists may be keyless
