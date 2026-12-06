@@ -8,7 +8,8 @@ _N = gdata.Id(_NS, "n")
 
 
 class _Counter(adata.MNode):
-    """A tree with one leaf n, converted by hand."""
+    """A tree with one leaf n, converted by hand. As in generated code,
+    the conversion returns prev when prev has the same content."""
     n: int
 
     mut def __init__(self, n: int):
@@ -16,6 +17,10 @@ class _Counter(adata.MNode):
         self.n = n
 
     mut def to_gdata(self, prev: ?gdata.Container=None) -> gdata.Node:
+        if prev is not None:
+            prev_n = prev.get_opt_int(_N)
+            if prev_n is not None and prev_n == self.n:
+                return prev
         return gdata.Container({_N: gdata.Leaf(self.n)})
 
     mut def copy(self):
@@ -43,12 +48,44 @@ def _n_of(tree: ?gdata.Node) -> int:
     return -1
 
 
+def _same_node(a: gdata.Node, b: gdata.Node) -> bool:
+    """Compare object pointers without inspecting either node."""
+    NotImplemented
+
+
+def _same_trees(got: list[?gdata.Node], want: list[?gdata.Node]) -> bool:
+    """Return True if got has the objects of want, in the same order."""
+    if len(got) != len(want):
+        return False
+    for i in range(len(got)):
+        g = got[i]
+        w = want[i]
+        if g is not None and w is not None:
+            if not _same_node(g, w):
+                return False
+        elif g is not None or w is not None:
+            return False
+    return True
+
+
+def _ns_of(trees: list[?gdata.Node]) -> list[int]:
+    """Return the leaf n of each tree, for failure messages."""
+    return [_n_of(tree) for tree in trees]
+
+
 actor _Sink(add: action(int) -> None):
     """Report the n of each tree to add, without waiting for it. add is
     the test actor's own method: its report reaches the test actor before
     done only if the wrapper waited for store to return."""
     def store(tree: ?gdata.Node) -> None:
         add(_n_of(tree))
+
+
+actor _TreeSink(add: action(?gdata.Node) -> None):
+    """Report each tree to add as the same object, without waiting for
+    it, as _Sink does."""
+    def store(tree: ?gdata.Node) -> None:
+        add(tree)
 
 
 actor _test_done_comes_after_the_sink_has_the_tree(t: testing.AsyncT):
@@ -165,3 +202,136 @@ actor _test_none_with_done(t: testing.AsyncT):
         wrapper = adata.ToGdataPrevWrapper(_Sink(add).store)
         wrapper.update(_Counter(4))
         wrapper.update(None, done)
+
+
+actor _test_gdata_goes_to_wrapped_as_it_is(t: testing.AsyncT):
+    """A tree given as gdata reaches the sink as the same object."""
+    sent = gdata.Container({_N: gdata.Leaf(3)})
+
+    def add(got: ?gdata.Node) -> None:
+        if _same_trees([got], [sent]):
+            t.success()
+        else:
+            t.failure(AssertionError("expected the sent tree, got n {_n_of(got)}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_TreeSink(add).store)
+        wrapper.update(gdata=sent)
+
+
+actor _test_adata_after_gdata_reuses_the_gdata_tree(t: testing.AsyncT):
+    """The wrapper keeps a gdata tree as prev. A later adata tree with the
+    same content converts to the nodes of that gdata tree."""
+    sent = gdata.Container({_N: gdata.Leaf(3)})
+    var got: list[?gdata.Node] = []
+
+    def add(tree: ?gdata.Node) -> None:
+        got.append(tree)
+
+    def done() -> None:
+        if _same_trees(got, [sent, sent]):
+            t.success()
+        else:
+            t.failure(AssertionError("expected the sent tree twice at done, got n {_ns_of(got)}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_TreeSink(add).store)
+        wrapper.update(gdata=sent)
+        wrapper.update(_Counter(3), done)
+
+
+actor _test_done_comes_after_the_sink_has_the_gdata_tree(t: testing.AsyncT):
+    sent = gdata.Container({_N: gdata.Leaf(8)})
+    var got: list[?gdata.Node] = []
+
+    def add(tree: ?gdata.Node) -> None:
+        got.append(tree)
+
+    def done() -> None:
+        if _same_trees(got, [sent]):
+            t.success()
+        else:
+            t.failure(AssertionError("expected the sent tree at done, got n {_ns_of(got)}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_TreeSink(add).store)
+        wrapper.update(gdata=sent, done=done)
+
+
+actor _test_data_and_gdata_together_raise(t: testing.AsyncT):
+    """update raises ValueError and sends nothing, and done comes. The
+    test waits for both the error and done, in either order."""
+    var got: list[?gdata.Node] = []
+    var raised = False
+    var dones = 0
+
+    def add(tree: ?gdata.Node) -> None:
+        got.append(tree)
+
+    def check() -> None:
+        if raised and dones == 1:
+            if got == []:
+                t.success()
+            else:
+                t.failure(AssertionError("expected no tree, got n {_ns_of(got)}"))
+
+    def done() -> None:
+        dones += 1
+        check()
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_TreeSink(add).store)
+        try:
+            await async wrapper.update(_Counter(1), done, gdata.Container({_N: gdata.Leaf(2)}))
+        except ValueError:
+            raised = True
+            check()
+            return
+        t.failure(AssertionError("expected ValueError for data and gdata together"))
+
+
+actor _test_neither_data_nor_gdata_sends_none(t: testing.AsyncT):
+    sent = gdata.Container({_N: gdata.Leaf(5)})
+    var got: list[?gdata.Node] = []
+
+    def add(tree: ?gdata.Node) -> None:
+        got.append(tree)
+
+    def done() -> None:
+        if _same_trees(got, [sent, None]):
+            t.success()
+        else:
+            t.failure(AssertionError("expected the sent tree and None at done, got n {_ns_of(got)}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_TreeSink(add).store)
+        wrapper.update(gdata=sent)
+        wrapper.update(done=done)
+
+
+actor _test_callers_that_declare_an_action_type(t: testing.AsyncT):
+    """A caller can pass update where it declares an action type with two
+    parameters, with three parameters, or with the three parameter
+    names."""
+    other = gdata.Container({_N: gdata.Leaf(7)})
+    sent = gdata.Container({_N: gdata.Leaf(6)})
+    var got: list[?gdata.Node] = []
+
+    def add(tree: ?gdata.Node) -> None:
+        got.append(tree)
+
+    def done() -> None:
+        if _ns_of(got) == [1, 7, 6] and _same_trees(got[1:], [other, sent]):
+            t.success()
+        else:
+            t.failure(AssertionError("expected n [1, 7, 6] and the two sent trees last at done, "
+                                     + "got n {_ns_of(got)}"))
+
+    proc def __startup__():
+        wrapper = adata.ToGdataPrevWrapper(_TreeSink(add).store)
+        update_two: action(?adata.MNode, ?action() -> None) -> None = wrapper.update
+        update_three: action(?adata.MNode, ?action() -> None, ?gdata.Node) -> None = wrapper.update
+        update_named: action(data: ?adata.MNode, done: ?action() -> None, gdata: ?gdata.Node) -> None = wrapper.update
+        update_two(_Counter(1), None)
+        update_three(None, None, other)
+        update_named(data=None, done=done, gdata=sent)

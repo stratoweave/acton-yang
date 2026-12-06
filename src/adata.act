@@ -191,7 +191,10 @@ def from_adata(root: yschema.DRoot, data: MNode, loose: bool=False, root_path: l
 
 
 actor ToGdataPrevWrapper(wrapped: action(?ygdata.Node) -> None):
-    """Convert adata to gdata and pass it to an update callback.
+    """Pass trees to an update callback as gdata.
+
+    A caller gives each tree as adata or as gdata. The wrapper converts
+    adata to gdata. It passes gdata as it is.
 
     Keep the previously sent tree for reuse in the next conversion. A
     caller that gives done has it called after wrapped has returned for
@@ -201,9 +204,30 @@ actor ToGdataPrevWrapper(wrapped: action(?ygdata.Node) -> None):
     """
     var prev: ?ygdata.Container = None
 
-    def update(data: ?MNode, done: ?action() -> None=None) -> None:
+    def update(data: ?MNode=None, done: ?action() -> None=None, gdata: ?ygdata.Node=None) -> None:
+        """Send one tree to wrapped.
+
+        Give the tree as adata in data, or as gdata in gdata. With both,
+        update raises ValueError and calls done. With neither, wrapped gets
+        None.
+
+        The wrapper does not copy a gdata tree. wrapped gets the same
+        object. If the tree is a Container, the wrapper keeps it as prev,
+        and the next adata conversion reuses its nodes. Do not change the
+        tree or its dicts after you send it.
+
+        A caller can declare update as an action type with the parameters
+        (data), (data, done) or (data, done, gdata). The type can have no
+        parameter names, for example
+        action(?MNode, ?action() -> None, ?ygdata.Node) -> None. If the type
+        has parameter names, use these names. An action type has no
+        defaults. So a caller gives each parameter of its type, for example
+        update_oper(None, done, t).
+        """
         try:
-            new_data = data?.to_gdata(prev)
+            if data is not None and gdata is not None:
+                raise ValueError("update takes data or gdata, not both")
+            new_data = gdata if gdata is not None else data?.to_gdata(prev)
             prev = new_data if isinstance(new_data, ygdata.Container) else None
             if done is not None:
                 await async wrapped(new_data)
