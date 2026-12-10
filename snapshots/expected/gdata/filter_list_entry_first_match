@@ -1,0 +1,4 @@
+Container({
+  Id('http://example.com/acme', 'name'): Leaf('a'),
+  Id('http://example.com/acme', 'x'): Leaf(u64(9))
+}, ns='http://example.com/acme', module='acme')

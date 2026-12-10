@@ -404,92 +404,76 @@ extension Id (Hashable):
         self.name.hash(hasher)
 
 
-def value_to_json(v: value) -> dict[str, ?value]:
-    if isinstance(v, Present):
-        return {"type": "Present"}
-    if isinstance(v, bytes):
-        return {"type": "bytes", "value": std.base64.encode(v).decode()}
-    if isinstance(v, Identityref):
-        return {
-            "type": "Identityref",
-            "val": v.val,
-            "ns": v.ns,
-            "mod": v.mod,
-            "pfx": v.pfx,
-        }
-    if isinstance(v, Decimal):
-        return {"type": "Decimal", "value": str(v)}
-    if isinstance(v, u64):
-        return {"type": "u64", "value": str(v)}
-    if isinstance(v, bool):
-        return {"type": "bool", "value": v}
-    if isinstance(v, int):
-        return {"type": "int", "value": v}
-    if isinstance(v, float):
-        return {"type": "float", "value": v}
+def value_to_json(v: value) -> ?value:
+    """The JSON form of the leaf value v, as value_from_json reads it
+
+    A str, bool, int, float or bits value is the JSON value of that type, and
+    Present is null. A u64, Decimal or bytes value is an object whose one key
+    names the type, since its plain JSON form would read back as an int or a
+    str. An Identityref is an object with the keys val, ns, mod and pfx.
+    """
     if isinstance(v, str):
-        return {"type": "str", "value": v}
+        return v
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int):
+        return v
+    if isinstance(v, u64):
+        return {"u64": v}
+    if isinstance(v, Present):
+        return None
+    if isinstance(v, Decimal):
+        return {"decimal": str(v)}
+    if isinstance(v, bytes):
+        return {"bytes": std.base64.encode(v).decode()}
+    if isinstance(v, Identityref):
+        return {"val": v.val, "ns": v.ns, "mod": v.mod, "pfx": v.pfx}
+    if isinstance(v, float):
+        return v
     bits = as_bits(v)
     if bits is not None:
-        return {"type": "bits", "value": bits}
+        return bits
     raise ValueError("Unsupported gdata value in serialization: {type(v)}")
 
 
-def value_from_json(data: value) -> value:
+def value_from_json(data: ?value) -> value:
+    """The leaf value in the JSON form data that value_to_json gives"""
+    if isinstance(data, str):
+        return data
+    if isinstance(data, bool):
+        return data
+    if isinstance(data, int):
+        return data
+    if data is None:
+        return Present()
     if isinstance(data, dict):
-        value_type = data.get("type")
-        if isinstance(value_type, str):
-            if value_type == "Present":
-                return Present()
-            if value_type == "bytes":
-                encoded = data.get("value")
-                if isinstance(encoded, str):
-                    return std.base64.decode(encoded.encode())
-            if value_type == "Identityref":
-                val = data.get("val")
-                ns = data.get("ns")
-                mod = data.get("mod")
-                pfx = data.get("pfx")
-                if isinstance(val, str) and isinstance(ns, str) and isinstance(mod, str) and isinstance(pfx, str):
-                    return Identityref(val, ns, mod, pfx)
-            if value_type == "Decimal":
-                raw = data.get("value")
-                if isinstance(raw, str):
-                    return Decimal.parse(raw)
-            if value_type == "u64":
-                raw = data.get("value")
-                if isinstance(raw, str):
-                    return u64(raw)
-                if isinstance(raw, int):
-                    return u64(raw)
-            if value_type == "bool":
-                raw = data.get("value")
-                if isinstance(raw, bool):
-                    return raw
-            if value_type == "int":
-                raw = data.get("value")
-                if isinstance(raw, int):
-                    return raw
-            if value_type == "float":
-                raw = data.get("value")
-                if isinstance(raw, float):
-                    return raw
-                if isinstance(raw, int):
-                    return float(raw)
-            if value_type == "str":
-                raw = data.get("value")
-                if isinstance(raw, str):
-                    return raw
-            if value_type == "bits":
-                raw = data.get("value")
-                if isinstance(raw, list):
-                    names = []
-                    for item in raw:
-                        if isinstance(item, str):
-                            names.append(item)
-                        else:
-                            raise ValueError("Invalid gdata value encoding: {data}")
-                    return names
+        raw_u64 = data.get("u64")
+        if isinstance(raw_u64, int):
+            return u64(raw_u64)
+        if isinstance(raw_u64, u64):
+            return raw_u64
+        raw_decimal = data.get("decimal")
+        if isinstance(raw_decimal, str):
+            return Decimal.parse(raw_decimal)
+        raw_bytes = data.get("bytes")
+        if isinstance(raw_bytes, str):
+            return std.base64.decode(raw_bytes.encode())
+        val = data.get("val")
+        ns = data.get("ns")
+        mod = data.get("mod")
+        pfx = data.get("pfx")
+        if isinstance(val, str) and isinstance(ns, str) and isinstance(mod, str) and isinstance(pfx, str):
+            return Identityref(val, ns, mod, pfx)
+    if isinstance(data, float):
+        return data
+    if isinstance(data, list):
+        names = []
+        for item in data:
+            if isinstance(item, str):
+                names.append(item)
+            else:
+                raise ValueError("Invalid gdata value encoding: {data}")
+        return names
     raise ValueError("Invalid gdata value encoding: {data}")
 
 
@@ -544,11 +528,8 @@ def node_children_from_json(data):
 
 
 def node_value_from_json(data, node_type: str) -> value:
-    value_data = data.get("value")
-    if isinstance(value_data, dict):
-        return value_from_json(value_data)
-    if value_data is not None:
-        raise ValueError("Invalid serialized value for {node_type}: {value_data}")
+    if "value" in data:
+        return value_from_json(data.get("value"))
     raise ValueError("Missing serialized value for {node_type}")
 
 
@@ -1715,9 +1696,8 @@ class LeafList(Node):
         def entry_from_json(data: value) -> LeafListEntry:
             if isinstance(data, dict):
                 op = data.get("op")
-                value_data = data.get("value")
-                if isinstance(op, str) and isinstance(value_data, dict):
-                    value = value_from_json(value_data)
+                if isinstance(op, str) and "value" in data:
+                    value = value_from_json(data.get("value"))
                     if op == "merge":
                         return LeafListEntryMerge(value)
                     if op == "remove":
@@ -6681,6 +6661,7 @@ def _test_serialization_roundtrip_special_types():
         Id(ns_special, "empty"): Leaf(Present()),
         Id(ns_special, "counter"): Leaf(u64(18446744073709551615)),
         Id(ns_special, "fraction"): Leaf(Decimal(314, -2)),
+        Id(ns_special, "ratio"): Leaf(1.0),
         # YANG bits: canonical position-ordered list of bit names (position
         # order deliberately contradicts name order)
         Id(ns_special, "flags"): Leaf(["zulu", "alpha", "mike"]),

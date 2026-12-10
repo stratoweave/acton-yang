@@ -10,10 +10,7 @@
             },
             "node": {
                 "type": "Leaf",
-                "value": {
-                    "type": "str",
-                    "value": "test value"
-                }
+                "value": "test value"
             }
         },
         {
@@ -23,10 +20,7 @@
             },
             "node": {
                 "type": "Leaf",
-                "value": {
-                    "type": "int",
-                    "value": 42
-                }
+                "value": 42
             }
         },
         {
@@ -36,10 +30,7 @@
             },
             "node": {
                 "type": "Leaf",
-                "value": {
-                    "type": "bool",
-                    "value": true
-                }
+                "value": true
             }
         },
         {
@@ -59,10 +50,7 @@
                         },
                         "node": {
                             "type": "Leaf",
-                            "value": {
-                                "type": "str",
-                                "value": "nested value"
-                            }
+                            "value": "nested value"
                         }
                     }
                 ]

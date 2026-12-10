@@ -40,10 +40,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "eth0"
-                                                }
+                                                "value": "eth0"
                                             }
                                         },
                                         {
@@ -53,10 +50,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "192.168.1.1"
-                                                }
+                                                "value": "192.168.1.1"
                                             }
                                         },
                                         {
@@ -67,8 +61,7 @@
                                             "node": {
                                                 "type": "Leaf",
                                                 "value": {
-                                                    "type": "u64",
-                                                    "value": "1500"
+                                                    "u64": 1500
                                                 }
                                             }
                                         },
@@ -83,22 +76,19 @@
                                                     {
                                                         "op": "merge",
                                                         "value": {
-                                                            "type": "u64",
-                                                            "value": "10"
+                                                            "u64": 10
                                                         }
                                                     },
                                                     {
                                                         "op": "merge",
                                                         "value": {
-                                                            "type": "u64",
-                                                            "value": "20"
+                                                            "u64": 20
                                                         }
                                                     },
                                                     {
                                                         "op": "merge",
                                                         "value": {
-                                                            "type": "u64",
-                                                            "value": "30"
+                                                            "u64": 30
                                                         }
                                                     }
                                                 ]
@@ -116,10 +106,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "eth1"
-                                                }
+                                                "value": "eth1"
                                             }
                                         },
                                         {
@@ -129,10 +116,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "192.168.2.1"
-                                                }
+                                                "value": "192.168.2.1"
                                             }
                                         },
                                         {
@@ -143,8 +127,7 @@
                                             "node": {
                                                 "type": "Leaf",
                                                 "value": {
-                                                    "type": "u64",
-                                                    "value": "9000"
+                                                    "u64": 9000
                                                 }
                                             }
                                         },
@@ -155,10 +138,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "bool",
-                                                    "value": true
-                                                }
+                                                "value": true
                                             }
                                         }
                                     ]
@@ -192,10 +172,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "0.0.0.0/0"
-                                                }
+                                                "value": "0.0.0.0/0"
                                             }
                                         },
                                         {
@@ -205,10 +182,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "192.168.1.254"
-                                                }
+                                                "value": "192.168.1.254"
                                             }
                                         },
                                         {
@@ -218,10 +192,7 @@
                                             },
                                             "node": {
                                                 "type": "Leaf",
-                                                "value": {
-                                                    "type": "int",
-                                                    "value": 100
-                                                }
+                                                "value": 100
                                             }
                                         }
                                     ]
@@ -249,10 +220,7 @@
                         },
                         "node": {
                             "type": "Leaf",
-                            "value": {
-                                "type": "str",
-                                "value": "2024-01-01"
-                            }
+                            "value": "2024-01-01"
                         }
                     },
                     {
@@ -262,10 +230,7 @@
                         },
                         "node": {
                             "type": "Leaf",
-                            "value": {
-                                "type": "int",
-                                "value": 1
-                            }
+                            "value": 1
                         }
                     }
                 ]

@@ -8,9 +8,7 @@
             },
             "node": {
                 "type": "Leaf",
-                "value": {
-                    "type": "Present"
-                }
+                "value": null
             }
         },
         {

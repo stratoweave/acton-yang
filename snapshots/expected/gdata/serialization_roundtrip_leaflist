@@ -14,24 +14,15 @@
                 "entries": [
                     {
                         "op": "merge",
-                        "value": {
-                            "type": "str",
-                            "value": "a"
-                        }
+                        "value": "a"
                     },
                     {
                         "op": "merge",
-                        "value": {
-                            "type": "str",
-                            "value": "b"
-                        }
+                        "value": "b"
                     },
                     {
                         "op": "merge",
-                        "value": {
-                            "type": "str",
-                            "value": "c"
-                        }
+                        "value": "c"
                     }
                 ]
             }
@@ -46,24 +37,15 @@
                 "entries": [
                     {
                         "op": "merge",
-                        "value": {
-                            "type": "int",
-                            "value": 1
-                        }
+                        "value": 1
                     },
                     {
                         "op": "merge",
-                        "value": {
-                            "type": "int",
-                            "value": 2
-                        }
+                        "value": 2
                     },
                     {
                         "op": "merge",
-                        "value": {
-                            "type": "int",
-                            "value": 3
-                        }
+                        "value": 3
                     }
                 ]
             }

@@ -11,8 +11,7 @@
             "node": {
                 "type": "Leaf",
                 "value": {
-                    "type": "bytes",
-                    "value": "YmluYXJ5IGRhdGE="
+                    "bytes": "YmluYXJ5IGRhdGE="
                 }
             }
         },
@@ -24,7 +23,6 @@
             "node": {
                 "type": "Leaf",
                 "value": {
-                    "type": "Identityref",
                     "val": "myval",
                     "ns": "http://example.com/id",
                     "mod": "idmod",
@@ -39,9 +37,7 @@
             },
             "node": {
                 "type": "Leaf",
-                "value": {
-                    "type": "Present"
-                }
+                "value": null
             }
         },
         {
@@ -52,8 +48,7 @@
             "node": {
                 "type": "Leaf",
                 "value": {
-                    "type": "u64",
-                    "value": "18446744073709551615"
+                    "u64": 18446744073709551615
                 }
             }
         },
@@ -65,9 +60,18 @@
             "node": {
                 "type": "Leaf",
                 "value": {
-                    "type": "Decimal",
-                    "value": "3.14"
+                    "decimal": "3.14"
                 }
+            }
+        },
+        {
+            "id": {
+                "q": "http://example.com/special",
+                "name": "ratio"
+            },
+            "node": {
+                "type": "Leaf",
+                "value": 1.0
             }
         },
         {
@@ -77,14 +81,11 @@
             },
             "node": {
                 "type": "Leaf",
-                "value": {
-                    "type": "bits",
-                    "value": [
-                        "zulu",
-                        "alpha",
-                        "mike"
-                    ]
-                }
+                "value": [
+                    "zulu",
+                    "alpha",
+                    "mike"
+                ]
             }
         }
     ]
