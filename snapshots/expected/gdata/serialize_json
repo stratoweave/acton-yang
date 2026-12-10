@@ -1,78 +1,63 @@
 {
-    "type": "Container",
-    "children": {
-        "{http://example.com/acme}foo": {
-            "type": "Container",
-            "ns": "http://example.com/acme",
-            "module": "acme",
-            "children": {
-                "a": {
-                    "u64": 1
-                },
-                "l1": {
-                    "type": "List",
-                    "keys": [
-                        "name",
-                        "name_two"
-                    ],
-                    "elements": [
-                        {
-                            "type": "Container",
-                            "children": {
-                                "name": "k1",
-                                "name_two": "k1a",
-                                "n1": {
-                                    "u64": 1
-                                },
-                                "n2": {
-                                    "u64": 2
-                                }
-                            }
-                        },
-                        {
-                            "type": "Container",
-                            "children": {
-                                "name": "k4",
-                                "name_two": "k4a",
-                                "n4": {
-                                    "u64": 4
-                                }
-                            }
-                        }
-                    ]
-                },
-                "b": false,
-                "lb": {
-                    "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
-                },
-                "llb": {
-                    "type": "LeafList",
-                    "entries": [
-                        {
-                            "op": "merge",
-                            "value": {
-                                "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
-                            }
-                        }
-                    ]
-                },
-                "c": {
-                    "u64": 18446744073709551615
-                },
-                "d": {
-                    "decimal": "3.14"
-                }
-            }
+    "{http://example.com/acme}foo": {
+        "@ns": "http://example.com/acme",
+        "@module": "acme",
+        "a": {
+            "@u64": 1
         },
-        "{http://example.com/beep}foo": {
-            "type": "Container",
-            "ns": "http://example.com/beep",
-            "module": "beep",
-            "children": {
-                "a": {
-                    "u64": 1
+        "l1": {
+            "@type": "List",
+            "@keys": [
+                "name",
+                "name_two"
+            ],
+            "@elements": [
+                {
+                    "name": "k1",
+                    "name_two": "k1a",
+                    "n1": {
+                        "@u64": 1
+                    },
+                    "n2": {
+                        "@u64": 2
+                    }
+                },
+                {
+                    "name": "k4",
+                    "name_two": "k4a",
+                    "n4": {
+                        "@u64": 4
+                    }
                 }
-            }
+            ]
+        },
+        "b": false,
+        "lb": {
+            "@bytes": "SGVsbG8gQWN0b24g8J+roQ=="
+        },
+        "llb": {
+            "@type": "LeafList",
+            "@entries": [
+                {
+                    "op": "merge",
+                    "value": {
+                        "@bytes": "SGVsbG8gQWN0b24g8J+roQ=="
+                    }
+                }
+            ]
+        },
+        "c": {
+            "@u64": 18446744073709551615
+        },
+        "d": {
+            "@decimal": "3.14"
+        }
+    },
+    "{http://example.com/beep}foo": {
+        "@ns": "http://example.com/beep",
+        "@module": "beep",
+        "a": {
+            "@u64": 1
         }
     }
 }

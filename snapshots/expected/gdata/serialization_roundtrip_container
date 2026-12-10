@@ -1,18 +1,13 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/test",
-    "module": "test",
-    "children": {
-        "{http://example.com/test}leaf1": "test value",
-        "{http://example.com/test}leaf2": 42,
-        "{http://example.com/test}leaf3": true,
-        "{http://example.com/nested}nested": {
-            "type": "Container",
-            "ns": "http://example.com/nested",
-            "module": "nested",
-            "children": {
-                "inner": "nested value"
-            }
-        }
+    "@ns": "http://example.com/test",
+    "@module": "test",
+    "{http://example.com/test}leaf1": "test value",
+    "{http://example.com/test}leaf2": 42,
+    "{http://example.com/test}leaf3": true,
+    "{http://example.com/nested}nested": {
+        "@ns": "http://example.com/nested",
+        "@module": "nested",
+        "inner": "nested value",
+        "type": "Container"
     }
 }

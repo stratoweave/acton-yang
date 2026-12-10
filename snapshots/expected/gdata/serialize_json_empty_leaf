@@ -1,9 +1,6 @@
 {
-    "type": "Container",
-    "children": {
-        "e1": null,
-        "e2": {
-            "type": "Absent"
-        }
+    "e1": null,
+    "e2": {
+        "@type": "Absent"
     }
 }

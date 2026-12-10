@@ -1,96 +1,78 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/system",
-    "module": "system",
-    "txid": "tx123",
-    "children": {
-        "{http://example.com/network}config": {
-            "type": "Container",
-            "ns": "http://example.com/network",
-            "module": "network",
-            "children": {
-                "interfaces": {
-                    "type": "OList",
-                    "ns": "http://example.com/network",
-                    "module": "network",
-                    "keys": [
-                        "name"
-                    ],
-                    "elements": [
-                        {
-                            "type": "Container",
-                            "children": {
-                                "name": "eth0",
-                                "ip": "192.168.1.1",
-                                "mtu": {
-                                    "u64": 1500
-                                },
-                                "vlans": {
-                                    "type": "LeafList",
-                                    "entries": [
-                                        {
-                                            "op": "merge",
-                                            "value": {
-                                                "u64": 10
-                                            }
-                                        },
-                                        {
-                                            "op": "merge",
-                                            "value": {
-                                                "u64": 20
-                                            }
-                                        },
-                                        {
-                                            "op": "merge",
-                                            "value": {
-                                                "u64": 30
-                                            }
-                                        }
-                                    ]
+    "@ns": "http://example.com/system",
+    "@module": "system",
+    "@txid": "tx123",
+    "{http://example.com/network}config": {
+        "@ns": "http://example.com/network",
+        "@module": "network",
+        "interfaces": {
+            "@type": "OList",
+            "@ns": "http://example.com/network",
+            "@module": "network",
+            "@keys": [
+                "name"
+            ],
+            "@elements": [
+                {
+                    "name": "eth0",
+                    "ip": "192.168.1.1",
+                    "mtu": {
+                        "@u64": 1500
+                    },
+                    "vlans": {
+                        "@type": "LeafList",
+                        "@entries": [
+                            {
+                                "op": "merge",
+                                "value": {
+                                    "@u64": 10
+                                }
+                            },
+                            {
+                                "op": "merge",
+                                "value": {
+                                    "@u64": 20
+                                }
+                            },
+                            {
+                                "op": "merge",
+                                "value": {
+                                    "@u64": 30
                                 }
                             }
-                        },
-                        {
-                            "type": "Container",
-                            "children": {
-                                "name": "eth1",
-                                "ip": "192.168.2.1",
-                                "mtu": {
-                                    "u64": 9000
-                                },
-                                "enabled": true
-                            }
-                        }
-                    ]
+                        ]
+                    }
                 },
-                "routes": {
-                    "type": "List",
-                    "ns": "http://example.com/network",
-                    "module": "network",
-                    "keys": [
-                        "destination"
-                    ],
-                    "elements": [
-                        {
-                            "type": "Container",
-                            "children": {
-                                "destination": "0.0.0.0/0",
-                                "gateway": "192.168.1.254",
-                                "metric": 100
-                            }
-                        }
-                    ]
+                {
+                    "name": "eth1",
+                    "ip": "192.168.2.1",
+                    "mtu": {
+                        "@u64": 9000
+                    },
+                    "enabled": true
                 }
-            }
+            ]
         },
-        "{http://example.com/meta}metadata": {
-            "type": "Container",
-            "ns": "http://example.com/meta",
-            "module": "meta",
-            "children": {
-                "created": "2024-01-01",
-                "version": 1
-            }
+        "routes": {
+            "@type": "List",
+            "@ns": "http://example.com/network",
+            "@module": "network",
+            "@keys": [
+                "destination"
+            ],
+            "@elements": [
+                {
+                    "destination": "0.0.0.0/0",
+                    "gateway": "192.168.1.254",
+                    "metric": 100
+                }
+            ]
         }
+    },
+    "{http://example.com/meta}metadata": {
+        "@ns": "http://example.com/meta",
+        "@module": "meta",
+        "created": "2024-01-01",
+        "version": 1
     }
 }

@@ -1,42 +1,39 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/ll",
-    "module": "ll",
-    "children": {
-        "{http://example.com/ll}strings": {
-            "type": "LeafList",
-            "user_order": true,
-            "entries": [
-                {
-                    "op": "merge",
-                    "value": "a"
-                },
-                {
-                    "op": "merge",
-                    "value": "b"
-                },
-                {
-                    "op": "merge",
-                    "value": "c"
-                }
-            ]
-        },
-        "{http://example.com/ll}numbers": {
-            "type": "LeafList",
-            "entries": [
-                {
-                    "op": "merge",
-                    "value": 1
-                },
-                {
-                    "op": "merge",
-                    "value": 2
-                },
-                {
-                    "op": "merge",
-                    "value": 3
-                }
-            ]
-        }
+    "@ns": "http://example.com/ll",
+    "@module": "ll",
+    "{http://example.com/ll}strings": {
+        "@type": "LeafList",
+        "@user_order": true,
+        "@entries": [
+            {
+                "op": "merge",
+                "value": "a"
+            },
+            {
+                "op": "merge",
+                "value": "b"
+            },
+            {
+                "op": "merge",
+                "value": "c"
+            }
+        ]
+    },
+    "{http://example.com/ll}numbers": {
+        "@type": "LeafList",
+        "@entries": [
+            {
+                "op": "merge",
+                "value": 1
+            },
+            {
+                "op": "merge",
+                "value": 2
+            },
+            {
+                "op": "merge",
+                "value": 3
+            }
+        ]
     }
 }

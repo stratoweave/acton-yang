@@ -1,24 +1,18 @@
 {
-    "type": "OList",
-    "ns": "http://example.com/list",
-    "module": "list",
-    "keys": [
+    "@type": "OList",
+    "@ns": "http://example.com/list",
+    "@module": "list",
+    "@keys": [
         "{http://example.com/list}key"
     ],
-    "elements": [
+    "@elements": [
         {
-            "type": "Container",
-            "children": {
-                "{http://example.com/list}key": "item1",
-                "{http://example.com/list}value": 100
-            }
+            "{http://example.com/list}key": "item1",
+            "{http://example.com/list}value": 100
         },
         {
-            "type": "Container",
-            "children": {
-                "{http://example.com/list}key": "item2",
-                "{http://example.com/list}value": 200
-            }
+            "{http://example.com/list}key": "item2",
+            "{http://example.com/list}value": 200
         }
     ]
 }

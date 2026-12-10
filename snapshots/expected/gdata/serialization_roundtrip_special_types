@@ -1,29 +1,28 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/special",
-    "module": "special",
-    "children": {
-        "{http://example.com/special}binary": {
-            "bytes": "YmluYXJ5IGRhdGE="
-        },
-        "{http://example.com/special}identity": {
-            "val": "myval",
-            "ns": "http://example.com/id",
-            "mod": "idmod",
-            "pfx": "idpfx"
-        },
-        "{http://example.com/special}empty": null,
-        "{http://example.com/special}counter": {
-            "u64": 18446744073709551615
-        },
-        "{http://example.com/special}fraction": {
-            "decimal": "3.14"
-        },
-        "{http://example.com/special}ratio": 1.0,
-        "{http://example.com/special}flags": [
-            "zulu",
-            "alpha",
-            "mike"
+    "@ns": "http://example.com/special",
+    "@module": "special",
+    "{http://example.com/special}binary": {
+        "@bytes": "YmluYXJ5IGRhdGE="
+    },
+    "{http://example.com/special}identity": {
+        "@identityref": [
+            "myval",
+            "http://example.com/id",
+            "idmod",
+            "idpfx"
         ]
-    }
+    },
+    "{http://example.com/special}empty": null,
+    "{http://example.com/special}counter": {
+        "@u64": 18446744073709551615
+    },
+    "{http://example.com/special}fraction": {
+        "@decimal": "3.14"
+    },
+    "{http://example.com/special}ratio": 1.0,
+    "{http://example.com/special}flags": [
+        "zulu",
+        "alpha",
+        "mike"
+    ]
 }
