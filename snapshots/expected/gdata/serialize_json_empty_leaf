@@ -1,21 +1,9 @@
 {
     "type": "Container",
-    "children": [
-        {
-            "id": {
-                "q": "",
-                "name": "e1"
-            },
-            "node": null
-        },
-        {
-            "id": {
-                "q": "",
-                "name": "e2"
-            },
-            "node": {
-                "type": "Absent"
-            }
+    "children": {
+        "e1": null,
+        "e2": {
+            "type": "Absent"
         }
-    ]
+    }
 }

@@ -1,186 +1,78 @@
 {
     "type": "Container",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "foo"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/acme",
-                "module": "acme",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "a"
-                        },
-                        "node": {
-                            "u64": 1
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "l1"
-                        },
-                        "node": {
-                            "type": "List",
-                            "keys": [
-                                {
-                                    "q": "http://example.com/acme",
-                                    "name": "name"
+    "children": {
+        "{http://example.com/acme}foo": {
+            "type": "Container",
+            "ns": "http://example.com/acme",
+            "module": "acme",
+            "children": {
+                "a": {
+                    "u64": 1
+                },
+                "l1": {
+                    "type": "List",
+                    "keys": [
+                        "name",
+                        "name_two"
+                    ],
+                    "elements": [
+                        {
+                            "type": "Container",
+                            "children": {
+                                "name": "k1",
+                                "name_two": "k1a",
+                                "n1": {
+                                    "u64": 1
                                 },
-                                {
-                                    "q": "http://example.com/acme",
-                                    "name": "name_two"
+                                "n2": {
+                                    "u64": 2
                                 }
-                            ],
-                            "elements": [
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name"
-                                            },
-                                            "node": "k1"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name_two"
-                                            },
-                                            "node": "k1a"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "n1"
-                                            },
-                                            "node": {
-                                                "u64": 1
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "n2"
-                                            },
-                                            "node": {
-                                                "u64": 2
-                                            }
-                                        }
-                                    ]
-                                },
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name"
-                                            },
-                                            "node": "k4"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name_two"
-                                            },
-                                            "node": "k4a"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "n4"
-                                            },
-                                            "node": {
-                                                "u64": 4
-                                            }
-                                        }
-                                    ]
+                            }
+                        },
+                        {
+                            "type": "Container",
+                            "children": {
+                                "name": "k4",
+                                "name_two": "k4a",
+                                "n4": {
+                                    "u64": 4
                                 }
-                            ]
+                            }
                         }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "b"
-                        },
-                        "node": false
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "lb"
-                        },
-                        "node": {
-                            "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
+                    ]
+                },
+                "b": false,
+                "lb": {
+                    "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
+                },
+                "llb": {
+                    "type": "LeafList",
+                    "entries": [
+                        {
+                            "op": "merge",
+                            "value": {
+                                "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
+                            }
                         }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "llb"
-                        },
-                        "node": {
-                            "type": "LeafList",
-                            "entries": [
-                                {
-                                    "op": "merge",
-                                    "value": {
-                                        "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "c"
-                        },
-                        "node": {
-                            "u64": 18446744073709551615
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "d"
-                        },
-                        "node": {
-                            "decimal": "3.14"
-                        }
-                    }
-                ]
+                    ]
+                },
+                "c": {
+                    "u64": 18446744073709551615
+                },
+                "d": {
+                    "decimal": "3.14"
+                }
             }
         },
-        {
-            "id": {
-                "q": "http://example.com/beep",
-                "name": "foo"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/beep",
-                "module": "beep",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/beep",
-                            "name": "a"
-                        },
-                        "node": {
-                            "u64": 1
-                        }
-                    }
-                ]
+        "{http://example.com/beep}foo": {
+            "type": "Container",
+            "ns": "http://example.com/beep",
+            "module": "beep",
+            "children": {
+                "a": {
+                    "u64": 1
+                }
             }
         }
-    ]
+    }
 }

@@ -2,70 +2,28 @@
     "type": "Container",
     "ns": "http://example.com/special",
     "module": "special",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/special",
-                "name": "binary"
-            },
-            "node": {
-                "bytes": "YmluYXJ5IGRhdGE="
-            }
+    "children": {
+        "{http://example.com/special}binary": {
+            "bytes": "YmluYXJ5IGRhdGE="
         },
-        {
-            "id": {
-                "q": "http://example.com/special",
-                "name": "identity"
-            },
-            "node": {
-                "val": "myval",
-                "ns": "http://example.com/id",
-                "mod": "idmod",
-                "pfx": "idpfx"
-            }
+        "{http://example.com/special}identity": {
+            "val": "myval",
+            "ns": "http://example.com/id",
+            "mod": "idmod",
+            "pfx": "idpfx"
         },
-        {
-            "id": {
-                "q": "http://example.com/special",
-                "name": "empty"
-            },
-            "node": null
+        "{http://example.com/special}empty": null,
+        "{http://example.com/special}counter": {
+            "u64": 18446744073709551615
         },
-        {
-            "id": {
-                "q": "http://example.com/special",
-                "name": "counter"
-            },
-            "node": {
-                "u64": 18446744073709551615
-            }
+        "{http://example.com/special}fraction": {
+            "decimal": "3.14"
         },
-        {
-            "id": {
-                "q": "http://example.com/special",
-                "name": "fraction"
-            },
-            "node": {
-                "decimal": "3.14"
-            }
-        },
-        {
-            "id": {
-                "q": "http://example.com/special",
-                "name": "ratio"
-            },
-            "node": 1.0
-        },
-        {
-            "id": {
-                "q": "http://example.com/special",
-                "name": "flags"
-            },
-            "node": [
-                "zulu",
-                "alpha",
-                "mike"
-            ]
-        }
-    ]
+        "{http://example.com/special}ratio": 1.0,
+        "{http://example.com/special}flags": [
+            "zulu",
+            "alpha",
+            "mike"
+        ]
+    }
 }

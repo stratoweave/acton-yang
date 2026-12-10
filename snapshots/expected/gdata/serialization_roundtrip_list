@@ -3,49 +3,22 @@
     "ns": "http://example.com/list",
     "module": "list",
     "keys": [
-        {
-            "q": "http://example.com/list",
-            "name": "key"
-        }
+        "{http://example.com/list}key"
     ],
     "elements": [
         {
             "type": "Container",
-            "children": [
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "key"
-                    },
-                    "node": "item1"
-                },
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "value"
-                    },
-                    "node": 100
-                }
-            ]
+            "children": {
+                "{http://example.com/list}key": "item1",
+                "{http://example.com/list}value": 100
+            }
         },
         {
             "type": "Container",
-            "children": [
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "key"
-                    },
-                    "node": "item2"
-                },
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "value"
-                    },
-                    "node": 200
-                }
-            ]
+            "children": {
+                "{http://example.com/list}key": "item2",
+                "{http://example.com/list}value": 200
+            }
         }
     ]
 }

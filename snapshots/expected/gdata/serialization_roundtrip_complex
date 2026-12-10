@@ -3,202 +3,94 @@
     "ns": "http://example.com/system",
     "module": "system",
     "txid": "tx123",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/network",
-                "name": "config"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/network",
-                "module": "network",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/network",
-                            "name": "interfaces"
-                        },
-                        "node": {
-                            "type": "OList",
-                            "ns": "http://example.com/network",
-                            "module": "network",
-                            "keys": [
-                                {
-                                    "q": "http://example.com/network",
-                                    "name": "name"
-                                }
-                            ],
-                            "elements": [
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "name"
-                                            },
-                                            "node": "eth0"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "ip"
-                                            },
-                                            "node": "192.168.1.1"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "mtu"
-                                            },
-                                            "node": {
-                                                "u64": 1500
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "vlans"
-                                            },
-                                            "node": {
-                                                "type": "LeafList",
-                                                "entries": [
-                                                    {
-                                                        "op": "merge",
-                                                        "value": {
-                                                            "u64": 10
-                                                        }
-                                                    },
-                                                    {
-                                                        "op": "merge",
-                                                        "value": {
-                                                            "u64": 20
-                                                        }
-                                                    },
-                                                    {
-                                                        "op": "merge",
-                                                        "value": {
-                                                            "u64": 30
-                                                        }
-                                                    }
-                                                ]
-                                            }
-                                        }
-                                    ]
+    "children": {
+        "{http://example.com/network}config": {
+            "type": "Container",
+            "ns": "http://example.com/network",
+            "module": "network",
+            "children": {
+                "interfaces": {
+                    "type": "OList",
+                    "ns": "http://example.com/network",
+                    "module": "network",
+                    "keys": [
+                        "name"
+                    ],
+                    "elements": [
+                        {
+                            "type": "Container",
+                            "children": {
+                                "name": "eth0",
+                                "ip": "192.168.1.1",
+                                "mtu": {
+                                    "u64": 1500
                                 },
-                                {
-                                    "type": "Container",
-                                    "children": [
+                                "vlans": {
+                                    "type": "LeafList",
+                                    "entries": [
                                         {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "name"
-                                            },
-                                            "node": "eth1"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "ip"
-                                            },
-                                            "node": "192.168.2.1"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "mtu"
-                                            },
-                                            "node": {
-                                                "u64": 9000
+                                            "op": "merge",
+                                            "value": {
+                                                "u64": 10
                                             }
                                         },
                                         {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "enabled"
-                                            },
-                                            "node": true
+                                            "op": "merge",
+                                            "value": {
+                                                "u64": 20
+                                            }
+                                        },
+                                        {
+                                            "op": "merge",
+                                            "value": {
+                                                "u64": 30
+                                            }
                                         }
                                     ]
                                 }
-                            ]
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/network",
-                            "name": "routes"
+                            }
                         },
-                        "node": {
-                            "type": "List",
-                            "ns": "http://example.com/network",
-                            "module": "network",
-                            "keys": [
-                                {
-                                    "q": "http://example.com/network",
-                                    "name": "destination"
-                                }
-                            ],
-                            "elements": [
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "destination"
-                                            },
-                                            "node": "0.0.0.0/0"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "gateway"
-                                            },
-                                            "node": "192.168.1.254"
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "metric"
-                                            },
-                                            "node": 100
-                                        }
-                                    ]
-                                }
-                            ]
+                        {
+                            "type": "Container",
+                            "children": {
+                                "name": "eth1",
+                                "ip": "192.168.2.1",
+                                "mtu": {
+                                    "u64": 9000
+                                },
+                                "enabled": true
+                            }
                         }
-                    }
-                ]
+                    ]
+                },
+                "routes": {
+                    "type": "List",
+                    "ns": "http://example.com/network",
+                    "module": "network",
+                    "keys": [
+                        "destination"
+                    ],
+                    "elements": [
+                        {
+                            "type": "Container",
+                            "children": {
+                                "destination": "0.0.0.0/0",
+                                "gateway": "192.168.1.254",
+                                "metric": 100
+                            }
+                        }
+                    ]
+                }
             }
         },
-        {
-            "id": {
-                "q": "http://example.com/meta",
-                "name": "metadata"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/meta",
-                "module": "meta",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/meta",
-                            "name": "created"
-                        },
-                        "node": "2024-01-01"
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/meta",
-                            "name": "version"
-                        },
-                        "node": 1
-                    }
-                ]
+        "{http://example.com/meta}metadata": {
+            "type": "Container",
+            "ns": "http://example.com/meta",
+            "module": "meta",
+            "children": {
+                "created": "2024-01-01",
+                "version": 1
             }
         }
-    ]
+    }
 }

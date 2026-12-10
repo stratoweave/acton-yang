@@ -2,47 +2,29 @@
     "type": "Container",
     "ns": "http://example.com/acme",
     "module": "acme",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "identity-local"
-            },
-            "node": {
-                "val": "foo",
-                "ns": "http://example.com/acme",
-                "mod": "acme",
-                "pfx": "acme"
-            }
+    "children": {
+        "{http://example.com/acme}identity-local": {
+            "val": "foo",
+            "ns": "http://example.com/acme",
+            "mod": "acme",
+            "pfx": "acme"
         },
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "identity-other"
-            },
-            "node": {
+        "{http://example.com/acme}identity-other": {
+            "val": "bar",
+            "ns": "http://example.com/bar",
+            "mod": "bar",
+            "pfx": "bar"
+        },
+        "{http://example.com/acme}augmented-identity-other": {
+            "type": "Leaf",
+            "ns": "http://example.com/augmentor",
+            "module": "augmentor",
+            "value": {
                 "val": "bar",
                 "ns": "http://example.com/bar",
                 "mod": "bar",
                 "pfx": "bar"
             }
-        },
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "augmented-identity-other"
-            },
-            "node": {
-                "type": "Leaf",
-                "ns": "http://example.com/augmentor",
-                "module": "augmentor",
-                "value": {
-                    "val": "bar",
-                    "ns": "http://example.com/bar",
-                    "mod": "bar",
-                    "pfx": "bar"
-                }
-            }
         }
-    ]
+    }
 }
