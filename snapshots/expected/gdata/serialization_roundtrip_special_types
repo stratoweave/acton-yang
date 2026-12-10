@@ -9,10 +9,7 @@
                 "name": "binary"
             },
             "node": {
-                "type": "Leaf",
-                "value": {
-                    "bytes": "YmluYXJ5IGRhdGE="
-                }
+                "bytes": "YmluYXJ5IGRhdGE="
             }
         },
         {
@@ -21,13 +18,10 @@
                 "name": "identity"
             },
             "node": {
-                "type": "Leaf",
-                "value": {
-                    "val": "myval",
-                    "ns": "http://example.com/id",
-                    "mod": "idmod",
-                    "pfx": "idpfx"
-                }
+                "val": "myval",
+                "ns": "http://example.com/id",
+                "mod": "idmod",
+                "pfx": "idpfx"
             }
         },
         {
@@ -35,10 +29,7 @@
                 "q": "http://example.com/special",
                 "name": "empty"
             },
-            "node": {
-                "type": "Leaf",
-                "value": null
-            }
+            "node": null
         },
         {
             "id": {
@@ -46,10 +37,7 @@
                 "name": "counter"
             },
             "node": {
-                "type": "Leaf",
-                "value": {
-                    "u64": 18446744073709551615
-                }
+                "u64": 18446744073709551615
             }
         },
         {
@@ -58,10 +46,7 @@
                 "name": "fraction"
             },
             "node": {
-                "type": "Leaf",
-                "value": {
-                    "decimal": "3.14"
-                }
+                "decimal": "3.14"
             }
         },
         {
@@ -69,24 +54,18 @@
                 "q": "http://example.com/special",
                 "name": "ratio"
             },
-            "node": {
-                "type": "Leaf",
-                "value": 1.0
-            }
+            "node": 1.0
         },
         {
             "id": {
                 "q": "http://example.com/special",
                 "name": "flags"
             },
-            "node": {
-                "type": "Leaf",
-                "value": [
-                    "zulu",
-                    "alpha",
-                    "mike"
-                ]
-            }
+            "node": [
+                "zulu",
+                "alpha",
+                "mike"
+            ]
         }
     ]
 }

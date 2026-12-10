@@ -6,10 +6,7 @@
                 "q": "",
                 "name": "e1"
             },
-            "node": {
-                "type": "Leaf",
-                "value": null
-            }
+            "node": null
         },
         {
             "id": {

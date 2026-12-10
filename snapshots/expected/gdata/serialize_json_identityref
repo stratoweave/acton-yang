@@ -9,13 +9,10 @@
                 "name": "identity-local"
             },
             "node": {
-                "type": "Leaf",
-                "value": {
-                    "val": "foo",
-                    "ns": "http://example.com/acme",
-                    "mod": "acme",
-                    "pfx": "acme"
-                }
+                "val": "foo",
+                "ns": "http://example.com/acme",
+                "mod": "acme",
+                "pfx": "acme"
             }
         },
         {
@@ -24,13 +21,10 @@
                 "name": "identity-other"
             },
             "node": {
-                "type": "Leaf",
-                "value": {
-                    "val": "bar",
-                    "ns": "http://example.com/bar",
-                    "mod": "bar",
-                    "pfx": "bar"
-                }
+                "val": "bar",
+                "ns": "http://example.com/bar",
+                "mod": "bar",
+                "pfx": "bar"
             }
         },
         {

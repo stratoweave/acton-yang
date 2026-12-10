@@ -17,20 +17,14 @@
                         "q": "http://example.com/list",
                         "name": "key"
                     },
-                    "node": {
-                        "type": "Leaf",
-                        "value": "item1"
-                    }
+                    "node": "item1"
                 },
                 {
                     "id": {
                         "q": "http://example.com/list",
                         "name": "value"
                     },
-                    "node": {
-                        "type": "Leaf",
-                        "value": 100
-                    }
+                    "node": 100
                 }
             ]
         },
@@ -42,20 +36,14 @@
                         "q": "http://example.com/list",
                         "name": "key"
                     },
-                    "node": {
-                        "type": "Leaf",
-                        "value": "item2"
-                    }
+                    "node": "item2"
                 },
                 {
                     "id": {
                         "q": "http://example.com/list",
                         "name": "value"
                     },
-                    "node": {
-                        "type": "Leaf",
-                        "value": 200
-                    }
+                    "node": 200
                 }
             ]
         }

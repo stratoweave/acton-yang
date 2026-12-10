@@ -8,30 +8,21 @@
                 "q": "http://example.com/test",
                 "name": "leaf1"
             },
-            "node": {
-                "type": "Leaf",
-                "value": "test value"
-            }
+            "node": "test value"
         },
         {
             "id": {
                 "q": "http://example.com/test",
                 "name": "leaf2"
             },
-            "node": {
-                "type": "Leaf",
-                "value": 42
-            }
+            "node": 42
         },
         {
             "id": {
                 "q": "http://example.com/test",
                 "name": "leaf3"
             },
-            "node": {
-                "type": "Leaf",
-                "value": true
-            }
+            "node": true
         },
         {
             "id": {
@@ -48,10 +39,7 @@
                             "q": "http://example.com/nested",
                             "name": "inner"
                         },
-                        "node": {
-                            "type": "Leaf",
-                            "value": "nested value"
-                        }
+                        "node": "nested value"
                     }
                 ]
             }

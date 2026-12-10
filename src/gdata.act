@@ -477,8 +477,26 @@ def value_from_json(data: ?value) -> value:
     raise ValueError("Invalid gdata value encoding: {data}")
 
 
+def child_to_json(child: Node) -> ?value:
+    """The JSON form of child, as child_from_json reads it
+
+    A Leaf without ns, module and txid is its bare value. Any other node is
+    its node object, which has a "type" key that no value object has.
+    """
+    if isinstance(child, Leaf) and child.ns is None and child.module is None and child.txid is None:
+        return value_to_json(child.val)
+    return child.to_json()
+
+
+def child_from_json(data: ?value) -> Node:
+    """The child node in the JSON form data that child_to_json gives"""
+    if isinstance(data, dict) and "type" in data:
+        return Node.from_json(data)
+    return Leaf(value_from_json(data))
+
+
 def children_to_json(children: dict[Id, Node]) -> list[dict[str, ?value]]:
-    return [{"id": name.to_json(), "node": child.to_json()} for name, child in children.items()]
+    return [{"id": name.to_json(), "node": child_to_json(child)} for name, child in children.items()]
 
 
 def children_from_json(data: value) -> dict[Id, Node]:
@@ -487,10 +505,8 @@ def children_from_json(data: value) -> dict[Id, Node]:
         for item in data:
             if isinstance(item, dict):
                 id_data = item.get("id")
-                node_data = item.get("node")
-                if isinstance(id_data, dict) and isinstance(node_data, dict):
-                    name = Id.from_json(id_data)
-                    children[name] = Node.from_json(node_data)
+                if isinstance(id_data, dict) and "node" in item:
+                    children[Id.from_json(id_data)] = child_from_json(item.get("node"))
                 else:
                     raise ValueError("Invalid gdata child encoding: {item}")
             else:

@@ -38,20 +38,14 @@
                                                 "q": "http://example.com/network",
                                                 "name": "name"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "eth0"
-                                            }
+                                            "node": "eth0"
                                         },
                                         {
                                             "id": {
                                                 "q": "http://example.com/network",
                                                 "name": "ip"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "192.168.1.1"
-                                            }
+                                            "node": "192.168.1.1"
                                         },
                                         {
                                             "id": {
@@ -59,10 +53,7 @@
                                                 "name": "mtu"
                                             },
                                             "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "u64": 1500
-                                                }
+                                                "u64": 1500
                                             }
                                         },
                                         {
@@ -104,20 +95,14 @@
                                                 "q": "http://example.com/network",
                                                 "name": "name"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "eth1"
-                                            }
+                                            "node": "eth1"
                                         },
                                         {
                                             "id": {
                                                 "q": "http://example.com/network",
                                                 "name": "ip"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "192.168.2.1"
-                                            }
+                                            "node": "192.168.2.1"
                                         },
                                         {
                                             "id": {
@@ -125,10 +110,7 @@
                                                 "name": "mtu"
                                             },
                                             "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "u64": 9000
-                                                }
+                                                "u64": 9000
                                             }
                                         },
                                         {
@@ -136,10 +118,7 @@
                                                 "q": "http://example.com/network",
                                                 "name": "enabled"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": true
-                                            }
+                                            "node": true
                                         }
                                     ]
                                 }
@@ -170,30 +149,21 @@
                                                 "q": "http://example.com/network",
                                                 "name": "destination"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "0.0.0.0/0"
-                                            }
+                                            "node": "0.0.0.0/0"
                                         },
                                         {
                                             "id": {
                                                 "q": "http://example.com/network",
                                                 "name": "gateway"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "192.168.1.254"
-                                            }
+                                            "node": "192.168.1.254"
                                         },
                                         {
                                             "id": {
                                                 "q": "http://example.com/network",
                                                 "name": "metric"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": 100
-                                            }
+                                            "node": 100
                                         }
                                     ]
                                 }
@@ -218,20 +188,14 @@
                             "q": "http://example.com/meta",
                             "name": "created"
                         },
-                        "node": {
-                            "type": "Leaf",
-                            "value": "2024-01-01"
-                        }
+                        "node": "2024-01-01"
                     },
                     {
                         "id": {
                             "q": "http://example.com/meta",
                             "name": "version"
                         },
-                        "node": {
-                            "type": "Leaf",
-                            "value": 1
-                        }
+                        "node": 1
                     }
                 ]
             }

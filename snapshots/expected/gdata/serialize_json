@@ -17,10 +17,7 @@
                             "name": "a"
                         },
                         "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "u64": 1
-                            }
+                            "u64": 1
                         }
                     },
                     {
@@ -49,20 +46,14 @@
                                                 "q": "http://example.com/acme",
                                                 "name": "name"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "k1"
-                                            }
+                                            "node": "k1"
                                         },
                                         {
                                             "id": {
                                                 "q": "http://example.com/acme",
                                                 "name": "name_two"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "k1a"
-                                            }
+                                            "node": "k1a"
                                         },
                                         {
                                             "id": {
@@ -70,10 +61,7 @@
                                                 "name": "n1"
                                             },
                                             "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "u64": 1
-                                                }
+                                                "u64": 1
                                             }
                                         },
                                         {
@@ -82,10 +70,7 @@
                                                 "name": "n2"
                                             },
                                             "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "u64": 2
-                                                }
+                                                "u64": 2
                                             }
                                         }
                                     ]
@@ -98,20 +83,14 @@
                                                 "q": "http://example.com/acme",
                                                 "name": "name"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "k4"
-                                            }
+                                            "node": "k4"
                                         },
                                         {
                                             "id": {
                                                 "q": "http://example.com/acme",
                                                 "name": "name_two"
                                             },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": "k4a"
-                                            }
+                                            "node": "k4a"
                                         },
                                         {
                                             "id": {
@@ -119,10 +98,7 @@
                                                 "name": "n4"
                                             },
                                             "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "u64": 4
-                                                }
+                                                "u64": 4
                                             }
                                         }
                                     ]
@@ -135,10 +111,7 @@
                             "q": "http://example.com/acme",
                             "name": "b"
                         },
-                        "node": {
-                            "type": "Leaf",
-                            "value": false
-                        }
+                        "node": false
                     },
                     {
                         "id": {
@@ -146,10 +119,7 @@
                             "name": "lb"
                         },
                         "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
-                            }
+                            "bytes": "SGVsbG8gQWN0b24g8J+roQ=="
                         }
                     },
                     {
@@ -175,10 +145,7 @@
                             "name": "c"
                         },
                         "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "u64": 18446744073709551615
-                            }
+                            "u64": 18446744073709551615
                         }
                     },
                     {
@@ -187,10 +154,7 @@
                             "name": "d"
                         },
                         "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "decimal": "3.14"
-                            }
+                            "decimal": "3.14"
                         }
                     }
                 ]
@@ -212,10 +176,7 @@
                             "name": "a"
                         },
                         "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "u64": 1
-                            }
+                            "u64": 1
                         }
                     }
                 ]
