@@ -478,7 +478,7 @@ def id_key(id: Id, q: str) -> str:
     return r"{" + id.q + r"}" + id.name
 
 
-def id_from_key(key: str, q: str) -> Id:
+def new_id_from_key(key: str, q: str) -> Id:
     """The Id that id_key gives key for, under namespace q"""
     if key.startswith(r"{"):
         end = key.rfind(r"}")
@@ -486,6 +486,25 @@ def id_from_key(key: str, q: str) -> Id:
             return Id(key[1:end], key[end + 1:])
         raise ValueError("Invalid gdata child key: {key}")
     return Id(q, key)
+
+
+def id_from_key(key: str, q: str, ids: dict[str, dict[str, Id]]) -> Id:
+    """The Id that id_key gives key for, under namespace q
+
+    ids holds the Ids of the document by q and key, so that every copy of a
+    key in the document gets the same Id.
+    """
+    q_ids = ids.get(q)
+    if q_ids is not None:
+        cached = q_ids.get(key)
+        if cached is not None:
+            return cached
+        id = new_id_from_key(key, q)
+        q_ids[key] = id
+        return id
+    id = new_id_from_key(key, q)
+    ids[q] = {key: id}
+    return id
 
 
 def child_to_json(child: Node, q: str) -> ?value:
@@ -499,7 +518,7 @@ def child_to_json(child: Node, q: str) -> ?value:
     return child._to_json(q)
 
 
-def node_from_json(data: value, q: str) -> Node:
+def node_from_json(data: value, q: str, ids: dict[str, dict[str, Id]]) -> Node:
     """The node in the node object data, which _to_json wrote with
     namespace q. A node object without @type is a Container."""
     if isinstance(data, dict):
@@ -508,41 +527,41 @@ def node_from_json(data: value, q: str) -> Node:
         obj: dict[str, ?value] = data
         node_type = obj.get("@type")
         if node_type is None:
-            return Container._from_json(obj, q)
+            return Container._from_json(obj, q, ids)
         if isinstance(node_type, str):
             if node_type == "List" or node_type == "OList":
-                return List._from_json(obj, q)
+                return List._from_json(obj, q, ids)
             if node_type == "KeylessList":
-                return KeylessList._from_json(obj, q)
+                return KeylessList._from_json(obj, q, ids)
             if node_type == "Leaf":
-                return Leaf._from_json(obj, q)
+                return Leaf._from_json(obj, q, ids)
             if node_type == "LeafList":
-                return LeafList._from_json(obj, q)
+                return LeafList._from_json(obj, q, ids)
             if node_type == "Absent":
-                return Absent._from_json(obj, q)
+                return Absent._from_json(obj, q, ids)
             if node_type == "Delete":
-                return Delete._from_json(obj, q)
+                return Delete._from_json(obj, q, ids)
             if node_type == "Create":
-                return Create._from_json(obj, q)
+                return Create._from_json(obj, q, ids)
             if node_type == "CreateLeaf":
-                return CreateLeaf._from_json(obj, q)
+                return CreateLeaf._from_json(obj, q, ids)
             if node_type == "Replace":
-                return Replace._from_json(obj, q)
+                return Replace._from_json(obj, q, ids)
             if node_type == "ReplaceLeaf":
-                return ReplaceLeaf._from_json(obj, q)
+                return ReplaceLeaf._from_json(obj, q, ids)
             raise ValueError("Unsupported gdata node type in serialization: {node_type}")
         raise ValueError("Invalid gdata node type in serialization")
     raise ValueError("Expected dict for gdata node, got {type(data)}")
 
 
-def child_from_json(data: ?value, q: str) -> Node:
+def child_from_json(data: ?value, q: str, ids: dict[str, dict[str, Id]]) -> Node:
     """The child node in the JSON form data that child_to_json gives
 
     An object is a node object, unless it has one of the keys of a value
     object. Anything else is the value of a Leaf.
     """
     if isinstance(data, dict) and not ("@u64" in data or "@decimal" in data or "@bytes" in data or "@identityref" in data):
-        return node_from_json(data, q)
+        return node_from_json(data, q, ids)
     return Leaf(value_from_json(data))
 
 
@@ -552,13 +571,13 @@ def add_children_json(result: dict[str, ?value], children: dict[Id, Node], q: st
         result[id_key(id, q)] = child_to_json(child, id.q)
 
 
-def children_from_json(data: dict[str, ?value], q: str) -> dict[Id, Node]:
+def children_from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> dict[Id, Node]:
     """The children in the node object data, keyed against namespace q"""
     children: dict[Id, Node] = {}
     for key, child_data in data.items():
         if not key.startswith("@"):
-            id = id_from_key(key, q)
-            children[id] = child_from_json(child_data, id.q)
+            id = id_from_key(key, q, ids)
+            children[id] = child_from_json(child_data, id.q, ids)
     return children
 
 
@@ -622,7 +641,7 @@ class Node(value):
     @staticmethod
     def from_json(data: value) -> Node:
         """Reconstruct gdata from the schema-free JSON structure."""
-        return node_from_json(data, "")
+        return node_from_json(data, "", {})
 
 
     def key_str(self, key_names: list[Id]) -> str:
@@ -1541,7 +1560,7 @@ class List(ListNode):
         self.children = {}
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> List:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> List:
         """The List, or OList for node type OList, in the gdata JSON form data"""
         node_type = data.get("@type")
         ns, module, txid = node_meta_from_json(data)
@@ -1550,7 +1569,7 @@ class List(ListNode):
         if isinstance(keys_data, list):
             for key_data in keys_data:
                 if isinstance(key_data, str):
-                    keys.append(id_from_key(key_data, q))
+                    keys.append(id_from_key(key_data, q, ids))
                 else:
                     raise ValueError("Invalid gdata list key encoding")
         if len(keys) == 0:
@@ -1560,7 +1579,7 @@ class List(ListNode):
         if isinstance(elements_data, list):
             for element_data in elements_data:
                 if isinstance(element_data, dict):
-                    elements.append(node_from_json(element_data, q))
+                    elements.append(node_from_json(element_data, q, ids))
                 else:
                     raise ValueError("Invalid gdata list element encoding")
         else:
@@ -1633,7 +1652,7 @@ class KeylessList(ListNode):
         self.children = {}
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> KeylessList:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> KeylessList:
         """The KeylessList in the gdata JSON form data"""
         ns, module, txid = node_meta_from_json(data)
         elements: list[Node] = []
@@ -1641,7 +1660,7 @@ class KeylessList(ListNode):
         if isinstance(elements_data, list):
             for element_data in elements_data:
                 if isinstance(element_data, dict):
-                    elements.append(node_from_json(element_data, q))
+                    elements.append(node_from_json(element_data, q, ids))
                 else:
                     raise ValueError("Invalid gdata list element encoding")
         else:
@@ -1669,13 +1688,13 @@ class Container(Node):
         self.txid = txid
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> Container:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> Container:
         ns, module, txid = node_meta_from_json(data)
         presence = False
         presence_data = data.get("@presence")
         if isinstance(presence_data, bool):
             presence = presence_data
-        return Container(children=children_from_json(data, q), presence=presence, ns=ns, module=module, txid=txid)
+        return Container(children=children_from_json(data, q, ids), presence=presence, ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         result = base_node_json(self, None)
@@ -1695,7 +1714,7 @@ class Leaf(Node):
         self.children = {}
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> Leaf:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> Leaf:
         ns, module, txid = node_meta_from_json(data)
         return Leaf(node_value_from_json(data, "Leaf"), ns=ns, module=module, txid=txid)
 
@@ -1717,7 +1736,7 @@ class LeafList(Node):
         self.entries = entries
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> LeafList:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> LeafList:
         def entry_from_json(data: value) -> LeafListEntry:
             if isinstance(data, dict):
                 op = data.get("op")
@@ -1808,9 +1827,9 @@ class Absent(Node):
         self.txid = txid
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> Absent:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> Absent:
         ns, module, txid = node_meta_from_json(data)
-        return Absent(children=children_from_json(data, q), ns=ns, module=module, txid=txid)
+        return Absent(children=children_from_json(data, q, ids), ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         result = base_node_json(self, "Absent")
@@ -1830,9 +1849,9 @@ class Delete(Node):
         self.txid = txid
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> Delete:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> Delete:
         ns, module, txid = node_meta_from_json(data)
-        return Delete(children=children_from_json(data, q), ns=ns, module=module, txid=txid)
+        return Delete(children=children_from_json(data, q, ids), ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         result = base_node_json(self, "Delete")
@@ -1853,14 +1872,14 @@ class Create(Node):
         self.txid = txid
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> Create:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> Create:
         ns, module, txid = node_meta_from_json(data)
         presence_data = data.get("@presence")
         if isinstance(presence_data, bool):
             presence = presence_data
         else:
             presence = False
-        return Create(children=children_from_json(data, q), presence=presence, ns=ns, module=module, txid=txid)
+        return Create(children=children_from_json(data, q, ids), presence=presence, ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         result = base_node_json(self, "Create")
@@ -1879,7 +1898,7 @@ class CreateLeaf(Create):
         self.val = val
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> CreateLeaf:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> CreateLeaf:
         ns, module, txid = node_meta_from_json(data)
         return CreateLeaf(node_value_from_json(data, "CreateLeaf"), ns=ns, module=module, txid=txid)
 
@@ -1900,14 +1919,14 @@ class Replace(Node):
         self.txid = txid
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> Replace:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> Replace:
         ns, module, txid = node_meta_from_json(data)
         presence_data = data.get("@presence")
         if isinstance(presence_data, bool):
             presence = presence_data
         else:
             presence = False
-        return Replace(children=children_from_json(data, q), presence=presence, ns=ns, module=module, txid=txid)
+        return Replace(children=children_from_json(data, q, ids), presence=presence, ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         result = base_node_json(self, "Replace")
@@ -1926,7 +1945,7 @@ class ReplaceLeaf(Replace):
         self.val = val
 
     @staticmethod
-    def _from_json(data: dict[str, ?value], q: str) -> ReplaceLeaf:
+    def _from_json(data: dict[str, ?value], q: str, ids: dict[str, dict[str, Id]]) -> ReplaceLeaf:
         ns, module, txid = node_meta_from_json(data)
         return ReplaceLeaf(node_value_from_json(data, "ReplaceLeaf"), ns=ns, module=module, txid=txid)
 
