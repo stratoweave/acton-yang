@@ -1,0 +1,125 @@
+import testing
+
+import lib as yang
+import schema as yschema
+
+# The importing module uses its own prefix "other" for base-types, so the
+# typedef chain must name modules, not prefixes.
+_BASE = r"""module base-types {
+  yang-version 1.1;
+  namespace "urn:test:base-types";
+  prefix bt;
+  typedef secret {
+    type string;
+  }
+  grouping creds {
+    leaf password {
+      type secret;
+    }
+  }
+}"""
+
+_USER = r"""module m {
+  yang-version 1.1;
+  namespace "urn:test:m";
+  prefix m;
+  import base-types {
+    prefix other;
+  }
+  typedef my-secret {
+    type other:secret {
+      length "1..64";
+    }
+  }
+  leaf a {
+    type other:secret;
+  }
+  leaf b {
+    type my-secret;
+  }
+  leaf c {
+    type string;
+  }
+  leaf d {
+    type union {
+      type other:secret;
+      type int32;
+    }
+  }
+  leaf e {
+    type leafref {
+      path "../a";
+    }
+  }
+  container g {
+    uses other:creds;
+  }
+}"""
+
+
+def _leaf_type(root: yschema.DRoot, path: list[str]) -> yschema.DType:
+    n: yschema.DNode = root
+    for name in path:
+        n = n.get(name, module="m")
+    if isinstance(n, yschema.DLeaf):
+        return n.type
+    raise ValueError("Expected a leaf at {path}")
+
+
+def _test_typedef_chain():
+    root = yang.compile([_BASE, _USER])
+    testing.assertEqual(_leaf_type(root, ["a"]).typedefs, ["base-types:secret"])
+    testing.assertEqual(_leaf_type(root, ["b"]).typedefs, ["m:my-secret", "base-types:secret"])
+    testing.assertEqual(_leaf_type(root, ["c"]).typedefs, [])
+
+
+def _test_typedef_chain_in_grouping():
+    # The leaf comes from a grouping in base-types, expanded into m
+    root = yang.compile([_BASE, _USER])
+    password = root.get("g", module="m").get("password", module="m")
+    if isinstance(password, yschema.DLeaf):
+        testing.assertEqual(password.type.typedefs, ["base-types:secret"])
+    else:
+        testing.error("Expected a leaf")
+
+
+def _test_typedef_chain_in_union():
+    root = yang.compile([_BASE, _USER])
+    d = _leaf_type(root, ["d"])
+    if isinstance(d, yschema.DTypeUnion):
+        testing.assertEqual(d.typedefs, [])
+        testing.assertEqual(d.types[0].typedefs, ["base-types:secret"])
+        testing.assertEqual(d.types[1].typedefs, [])
+    else:
+        testing.error("Expected a union")
+
+
+def _test_typedef_chain_of_leafref_target():
+    root = yang.compile([_BASE, _USER])
+    e = _leaf_type(root, ["e"])
+    if isinstance(e, yschema.DTypeLeafref):
+        target = e.target_type
+        if target is not None:
+            testing.assertTrue(target.derived_from("base-types", "secret"))
+        else:
+            testing.error("Expected a resolved leafref target")
+    else:
+        testing.error("Expected a leafref")
+
+
+def _test_derived_from():
+    root = yang.compile([_BASE, _USER])
+    testing.assertTrue(_leaf_type(root, ["a"]).derived_from("base-types", "secret"))
+    testing.assertTrue(_leaf_type(root, ["b"]).derived_from("base-types", "secret"))
+    testing.assertTrue(_leaf_type(root, ["b"]).derived_from("m", "my-secret"))
+    testing.assertFalse(_leaf_type(root, ["a"]).derived_from("m", "my-secret"))
+    testing.assertFalse(_leaf_type(root, ["c"]).derived_from("base-types", "secret"))
+    # The prefix is not the module
+    testing.assertFalse(_leaf_type(root, ["a"]).derived_from("other", "secret"))
+
+
+def _test_typedef_chain_printed():
+    root = yang.compile([_BASE, _USER])
+    testing.assertIn("typedefs=['m:my-secret', 'base-types:secret']", _leaf_type(root, ["b"]).prtyinst())
+    # Types without typedefs print as before
+    testing.assertNotIn("typedefs", _leaf_type(root, ["c"]).prtyinst())
