@@ -1,249 +1,63 @@
 {
-    "type": "Container",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "foo"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/acme",
-                "module": "acme",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "a"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "u64",
-                                "value": "1"
-                            }
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "l1"
-                        },
-                        "node": {
-                            "type": "List",
-                            "keys": [
-                                {
-                                    "q": "http://example.com/acme",
-                                    "name": "name"
-                                },
-                                {
-                                    "q": "http://example.com/acme",
-                                    "name": "name_two"
-                                }
-                            ],
-                            "elements": [
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "k1"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name_two"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "k1a"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "n1"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "u64",
-                                                    "value": "1"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "n2"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "u64",
-                                                    "value": "2"
-                                                }
-                                            }
-                                        }
-                                    ]
-                                },
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "k4"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "name_two"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "k4a"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/acme",
-                                                "name": "n4"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "u64",
-                                                    "value": "4"
-                                                }
-                                            }
-                                        }
-                                    ]
-                                }
-                            ]
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "b"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "bool",
-                                "value": false
-                            }
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "lb"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "bytes",
-                                "value": "SGVsbG8gQWN0b24g8J+roQ=="
-                            }
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "llb"
-                        },
-                        "node": {
-                            "type": "LeafList",
-                            "entries": [
-                                {
-                                    "op": "merge",
-                                    "value": {
-                                        "type": "bytes",
-                                        "value": "SGVsbG8gQWN0b24g8J+roQ=="
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "c"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "u64",
-                                "value": "18446744073709551615"
-                            }
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/acme",
-                            "name": "d"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "Decimal",
-                                "value": "3.14"
-                            }
-                        }
-                    }
-                ]
-            }
+    "{http://example.com/acme}foo": {
+        "@ns": "http://example.com/acme",
+        "@module": "acme",
+        "a": {
+            "@u64": 1
         },
-        {
-            "id": {
-                "q": "http://example.com/beep",
-                "name": "foo"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/beep",
-                "module": "beep",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/beep",
-                            "name": "a"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "u64",
-                                "value": "1"
-                            }
-                        }
+        "l1": {
+            "@type": "List",
+            "@keys": [
+                "name",
+                "name_two"
+            ],
+            "@elements": [
+                {
+                    "name": "k1",
+                    "name_two": "k1a",
+                    "n1": {
+                        "@u64": 1
+                    },
+                    "n2": {
+                        "@u64": 2
                     }
-                ]
-            }
+                },
+                {
+                    "name": "k4",
+                    "name_two": "k4a",
+                    "n4": {
+                        "@u64": 4
+                    }
+                }
+            ]
+        },
+        "b": false,
+        "lb": {
+            "@bytes": "SGVsbG8gQWN0b24g8J+roQ=="
+        },
+        "llb": {
+            "@type": "LeafList",
+            "@entries": [
+                {
+                    "op": "merge",
+                    "value": {
+                        "@bytes": "SGVsbG8gQWN0b24g8J+roQ=="
+                    }
+                }
+            ]
+        },
+        "c": {
+            "@u64": 18446744073709551615
+        },
+        "d": {
+            "@decimal": "3.14"
         }
-    ]
+    },
+    "{http://example.com/beep}foo": {
+        "@ns": "http://example.com/beep",
+        "@module": "beep",
+        "a": {
+            "@u64": 1
+        }
+    }
 }

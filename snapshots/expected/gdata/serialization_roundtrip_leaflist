@@ -1,72 +1,39 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/ll",
-    "module": "ll",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/ll",
-                "name": "strings"
+    "@ns": "http://example.com/ll",
+    "@module": "ll",
+    "{http://example.com/ll}strings": {
+        "@type": "LeafList",
+        "@user_order": true,
+        "@entries": [
+            {
+                "op": "merge",
+                "value": "a"
             },
-            "node": {
-                "type": "LeafList",
-                "user_order": true,
-                "entries": [
-                    {
-                        "op": "merge",
-                        "value": {
-                            "type": "str",
-                            "value": "a"
-                        }
-                    },
-                    {
-                        "op": "merge",
-                        "value": {
-                            "type": "str",
-                            "value": "b"
-                        }
-                    },
-                    {
-                        "op": "merge",
-                        "value": {
-                            "type": "str",
-                            "value": "c"
-                        }
-                    }
-                ]
-            }
-        },
-        {
-            "id": {
-                "q": "http://example.com/ll",
-                "name": "numbers"
+            {
+                "op": "merge",
+                "value": "b"
             },
-            "node": {
-                "type": "LeafList",
-                "entries": [
-                    {
-                        "op": "merge",
-                        "value": {
-                            "type": "int",
-                            "value": 1
-                        }
-                    },
-                    {
-                        "op": "merge",
-                        "value": {
-                            "type": "int",
-                            "value": 2
-                        }
-                    },
-                    {
-                        "op": "merge",
-                        "value": {
-                            "type": "int",
-                            "value": 3
-                        }
-                    }
-                ]
+            {
+                "op": "merge",
+                "value": "c"
             }
-        }
-    ]
+        ]
+    },
+    "{http://example.com/ll}numbers": {
+        "@type": "LeafList",
+        "@entries": [
+            {
+                "op": "merge",
+                "value": 1
+            },
+            {
+                "op": "merge",
+                "value": 2
+            },
+            {
+                "op": "merge",
+                "value": 3
+            }
+        ]
+    }
 }

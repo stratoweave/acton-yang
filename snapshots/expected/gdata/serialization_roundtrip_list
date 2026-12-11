@@ -1,75 +1,18 @@
 {
-    "type": "OList",
-    "ns": "http://example.com/list",
-    "module": "list",
-    "keys": [
-        {
-            "q": "http://example.com/list",
-            "name": "key"
-        }
+    "@type": "OList",
+    "@ns": "http://example.com/list",
+    "@module": "list",
+    "@keys": [
+        "{http://example.com/list}key"
     ],
-    "elements": [
+    "@elements": [
         {
-            "type": "Container",
-            "children": [
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "key"
-                    },
-                    "node": {
-                        "type": "Leaf",
-                        "value": {
-                            "type": "str",
-                            "value": "item1"
-                        }
-                    }
-                },
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "value"
-                    },
-                    "node": {
-                        "type": "Leaf",
-                        "value": {
-                            "type": "int",
-                            "value": 100
-                        }
-                    }
-                }
-            ]
+            "{http://example.com/list}key": "item1",
+            "{http://example.com/list}value": 100
         },
         {
-            "type": "Container",
-            "children": [
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "key"
-                    },
-                    "node": {
-                        "type": "Leaf",
-                        "value": {
-                            "type": "str",
-                            "value": "item2"
-                        }
-                    }
-                },
-                {
-                    "id": {
-                        "q": "http://example.com/list",
-                        "name": "value"
-                    },
-                    "node": {
-                        "type": "Leaf",
-                        "value": {
-                            "type": "int",
-                            "value": 200
-                        }
-                    }
-                }
-            ]
+            "{http://example.com/list}key": "item2",
+            "{http://example.com/list}value": 200
         }
     ]
 }

@@ -1,275 +1,78 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/system",
-    "module": "system",
-    "txid": "tx123",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/network",
-                "name": "config"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/network",
-                "module": "network",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/network",
-                            "name": "interfaces"
-                        },
-                        "node": {
-                            "type": "OList",
-                            "ns": "http://example.com/network",
-                            "module": "network",
-                            "keys": [
-                                {
-                                    "q": "http://example.com/network",
-                                    "name": "name"
-                                }
-                            ],
-                            "elements": [
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "name"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "eth0"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "ip"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "192.168.1.1"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "mtu"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "u64",
-                                                    "value": "1500"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "vlans"
-                                            },
-                                            "node": {
-                                                "type": "LeafList",
-                                                "entries": [
-                                                    {
-                                                        "op": "merge",
-                                                        "value": {
-                                                            "type": "u64",
-                                                            "value": "10"
-                                                        }
-                                                    },
-                                                    {
-                                                        "op": "merge",
-                                                        "value": {
-                                                            "type": "u64",
-                                                            "value": "20"
-                                                        }
-                                                    },
-                                                    {
-                                                        "op": "merge",
-                                                        "value": {
-                                                            "type": "u64",
-                                                            "value": "30"
-                                                        }
-                                                    }
-                                                ]
-                                            }
-                                        }
-                                    ]
-                                },
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "name"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "eth1"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "ip"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "192.168.2.1"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "mtu"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "u64",
-                                                    "value": "9000"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "enabled"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "bool",
-                                                    "value": true
-                                                }
-                                            }
-                                        }
-                                    ]
-                                }
-                            ]
-                        }
+    "@ns": "http://example.com/system",
+    "@module": "system",
+    "@txid": "tx123",
+    "{http://example.com/network}config": {
+        "@ns": "http://example.com/network",
+        "@module": "network",
+        "interfaces": {
+            "@type": "OList",
+            "@ns": "http://example.com/network",
+            "@module": "network",
+            "@keys": [
+                "name"
+            ],
+            "@elements": [
+                {
+                    "name": "eth0",
+                    "ip": "192.168.1.1",
+                    "mtu": {
+                        "@u64": 1500
                     },
-                    {
-                        "id": {
-                            "q": "http://example.com/network",
-                            "name": "routes"
-                        },
-                        "node": {
-                            "type": "List",
-                            "ns": "http://example.com/network",
-                            "module": "network",
-                            "keys": [
-                                {
-                                    "q": "http://example.com/network",
-                                    "name": "destination"
+                    "vlans": {
+                        "@type": "LeafList",
+                        "@entries": [
+                            {
+                                "op": "merge",
+                                "value": {
+                                    "@u64": 10
                                 }
-                            ],
-                            "elements": [
-                                {
-                                    "type": "Container",
-                                    "children": [
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "destination"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "0.0.0.0/0"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "gateway"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "str",
-                                                    "value": "192.168.1.254"
-                                                }
-                                            }
-                                        },
-                                        {
-                                            "id": {
-                                                "q": "http://example.com/network",
-                                                "name": "metric"
-                                            },
-                                            "node": {
-                                                "type": "Leaf",
-                                                "value": {
-                                                    "type": "int",
-                                                    "value": 100
-                                                }
-                                            }
-                                        }
-                                    ]
+                            },
+                            {
+                                "op": "merge",
+                                "value": {
+                                    "@u64": 20
                                 }
-                            ]
-                        }
+                            },
+                            {
+                                "op": "merge",
+                                "value": {
+                                    "@u64": 30
+                                }
+                            }
+                        ]
                     }
-                ]
-            }
+                },
+                {
+                    "name": "eth1",
+                    "ip": "192.168.2.1",
+                    "mtu": {
+                        "@u64": 9000
+                    },
+                    "enabled": true
+                }
+            ]
         },
-        {
-            "id": {
-                "q": "http://example.com/meta",
-                "name": "metadata"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/meta",
-                "module": "meta",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/meta",
-                            "name": "created"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "str",
-                                "value": "2024-01-01"
-                            }
-                        }
-                    },
-                    {
-                        "id": {
-                            "q": "http://example.com/meta",
-                            "name": "version"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "int",
-                                "value": 1
-                            }
-                        }
-                    }
-                ]
-            }
+        "routes": {
+            "@type": "List",
+            "@ns": "http://example.com/network",
+            "@module": "network",
+            "@keys": [
+                "destination"
+            ],
+            "@elements": [
+                {
+                    "destination": "0.0.0.0/0",
+                    "gateway": "192.168.1.254",
+                    "metric": 100
+                }
+            ]
         }
-    ]
+    },
+    "{http://example.com/meta}metadata": {
+        "@ns": "http://example.com/meta",
+        "@module": "meta",
+        "created": "2024-01-01",
+        "version": 1
+    }
 }

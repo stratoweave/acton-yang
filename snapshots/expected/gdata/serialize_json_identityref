@@ -1,57 +1,33 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/acme",
-    "module": "acme",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "identity-local"
-            },
-            "node": {
-                "type": "Leaf",
-                "value": {
-                    "type": "Identityref",
-                    "val": "foo",
-                    "ns": "http://example.com/acme",
-                    "mod": "acme",
-                    "pfx": "acme"
-                }
-            }
-        },
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "identity-other"
-            },
-            "node": {
-                "type": "Leaf",
-                "value": {
-                    "type": "Identityref",
-                    "val": "bar",
-                    "ns": "http://example.com/bar",
-                    "mod": "bar",
-                    "pfx": "bar"
-                }
-            }
-        },
-        {
-            "id": {
-                "q": "http://example.com/acme",
-                "name": "augmented-identity-other"
-            },
-            "node": {
-                "type": "Leaf",
-                "ns": "http://example.com/augmentor",
-                "module": "augmentor",
-                "value": {
-                    "type": "Identityref",
-                    "val": "bar",
-                    "ns": "http://example.com/bar",
-                    "mod": "bar",
-                    "pfx": "bar"
-                }
-            }
+    "@ns": "http://example.com/acme",
+    "@module": "acme",
+    "{http://example.com/acme}identity-local": {
+        "@identityref": [
+            "foo",
+            "http://example.com/acme",
+            "acme",
+            "acme"
+        ]
+    },
+    "{http://example.com/acme}identity-other": {
+        "@identityref": [
+            "bar",
+            "http://example.com/bar",
+            "bar",
+            "bar"
+        ]
+    },
+    "{http://example.com/acme}augmented-identity-other": {
+        "@type": "Leaf",
+        "@ns": "http://example.com/augmentor",
+        "@module": "augmentor",
+        "@value": {
+            "@identityref": [
+                "bar",
+                "http://example.com/bar",
+                "bar",
+                "bar"
+            ]
         }
-    ]
+    }
 }

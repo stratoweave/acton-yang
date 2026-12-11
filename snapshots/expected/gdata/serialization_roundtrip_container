@@ -1,72 +1,13 @@
 {
-    "type": "Container",
-    "ns": "http://example.com/test",
-    "module": "test",
-    "children": [
-        {
-            "id": {
-                "q": "http://example.com/test",
-                "name": "leaf1"
-            },
-            "node": {
-                "type": "Leaf",
-                "value": {
-                    "type": "str",
-                    "value": "test value"
-                }
-            }
-        },
-        {
-            "id": {
-                "q": "http://example.com/test",
-                "name": "leaf2"
-            },
-            "node": {
-                "type": "Leaf",
-                "value": {
-                    "type": "int",
-                    "value": 42
-                }
-            }
-        },
-        {
-            "id": {
-                "q": "http://example.com/test",
-                "name": "leaf3"
-            },
-            "node": {
-                "type": "Leaf",
-                "value": {
-                    "type": "bool",
-                    "value": true
-                }
-            }
-        },
-        {
-            "id": {
-                "q": "http://example.com/nested",
-                "name": "nested"
-            },
-            "node": {
-                "type": "Container",
-                "ns": "http://example.com/nested",
-                "module": "nested",
-                "children": [
-                    {
-                        "id": {
-                            "q": "http://example.com/nested",
-                            "name": "inner"
-                        },
-                        "node": {
-                            "type": "Leaf",
-                            "value": {
-                                "type": "str",
-                                "value": "nested value"
-                            }
-                        }
-                    }
-                ]
-            }
-        }
-    ]
+    "@ns": "http://example.com/test",
+    "@module": "test",
+    "{http://example.com/test}leaf1": "test value",
+    "{http://example.com/test}leaf2": 42,
+    "{http://example.com/test}leaf3": true,
+    "{http://example.com/nested}nested": {
+        "@ns": "http://example.com/nested",
+        "@module": "nested",
+        "inner": "nested value",
+        "type": "Container"
+    }
 }
