@@ -330,14 +330,6 @@ def _filter_parse_node(root: yschema.DRoot, s: yschema.DNode, data: xml.Node, sp
     raise ValueError("Unsupported schema node in filter at {ydata.format_schema_path(spath)}: {type(s)}")
 
 
-def _unwrap_dnode_leaf(s: yschema.DNode, spath: list[PathElement]) -> yschema.DNodeLeaf:
-    if isinstance(s, yschema.DLeaf):
-        return s
-    if isinstance(s, yschema.DLeafList):
-        return s
-    raise ValueError("Expected leaf node at {ydata.format_schema_path(spath)}: {type(s)}")
-
-
 def _unwrap_dnode_inner(s: yschema.DNode, spath: list[PathElement]) -> yschema.DNodeInner:
     if isinstance(s, yschema.DNodeInner):
         inner: yschema.DNodeInner = s
