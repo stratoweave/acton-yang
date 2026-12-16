@@ -581,12 +581,6 @@ class DNodeInner(DNode):
                 return list(map(lambda x: unique_namer.unique_safe_name(x, self.prefix), self.key))
             raise ValueError("{self} not a list node")
 
-        def maybe_user_order(n: DList):
-            return ", user_order=True" if n.ordered_by == "user" else ""
-
-        def maybe_user_order_ll(n: DLeafList):
-            return ", user_order=True" if n.ordered_by == "user" else ""
-
         for child in self.children:
             if isinstance(child, DNodeLeaf):
                 continue
@@ -2247,7 +2241,7 @@ class DRoot(DNodeInner):
                     return "action(?" + keys_type() + ", ?" + instance_class() + ", ?Exception) -> None"
                 return "action(?" + instance_class() + ", ?Exception) -> None"
 
-            def emit_dst(res: list[str], node: DNodeInner):
+            def emit_dst(res: list[str]):
                 """A destination rooted at this node: an actor whose on_update
                 walks a delivery's spine from the top, takes the keys of every
                 list on the way as a named tuple, converts the instance with
@@ -2332,7 +2326,7 @@ class DRoot(DNodeInner):
                 breaker_name, breaker_idx = next_breaker_name(breaker_idx)
                 res.append("{breaker_name}: None = None")
                 if isinstance(node, DContainer) and rootable:
-                    emit_dst(res, node)
+                    emit_dst(res)
                 res.append("class {subs_path_name(spath)}(SubscriptionNode):")
                 for child in selectables:
                     child_type = subs_path_name(spath + [child]) if isinstance(child, DNodeInner) else "SubscriptionNode"
@@ -2381,7 +2375,7 @@ class DRoot(DNodeInner):
                 breaker_name, breaker_idx = next_breaker_name(breaker_idx)
                 res.append("{breaker_name}: None = None")
                 if len(node.key) > 0 and rootable:
-                    emit_dst(res, node)
+                    emit_dst(res)
                 res.append("class {subs_path_name(spath)}(SubscriptionNode):")
                 for child in selectables:
                     child_type = subs_path_name(spath + [child]) if isinstance(child, DNodeInner) else "SubscriptionNode"
@@ -3585,12 +3579,6 @@ class SchemaNode(object):
             if i > RECURSION_LIMIT:
                 raise ValueError("Recursion limit reached")
         raise ValueError("Unable to find config attribute")
-
-    def get_parent(self) -> SchemaNode:
-        p = self.parent
-        if p is not None:
-            return p
-        raise ValueError("No parent found")
 
     def get(self, name: str, ns: ?str=None) -> SchemaNode:
         """Get child node by name
