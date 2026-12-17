@@ -29,12 +29,8 @@ mut def repair_patterns(node: yschema.SchemaNode) -> None:
 
     def repair_type(t: yschema.Type):
         for pattern in t.pattern:
-            pattern_str = pattern.value
-            try:
-                replacement_pattern_str = PATTERN_MAP[pattern_str]
-            except KeyError:
-                pass
-            else:
+            replacement_pattern_str = PATTERN_MAP.get(pattern.value)
+            if replacement_pattern_str is not None:
                 pattern.value = replacement_pattern_str
 
         # Recurse into union alternatives

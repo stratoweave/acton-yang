@@ -2464,10 +2464,7 @@ class DTypeContext(object):
         self.cache = {}
 
     def try_get_cached_dtype(self, type: ResolvedType) -> ?DType:
-        try:
-            return self.cache[type]
-        except KeyError:
-            return None
+        return self.cache.get(type)
 
     def set_cached_dtype(self, type: ResolvedType, dtype: DType):
         self.cache[type] = dtype
@@ -3138,13 +3135,9 @@ class DTypeResolver(object):
                     if self.enum_name_to_val and name not in self.enum_name_to_val:
                         raise ValueError("Enum \"{name}\" is not present in base-type of \"{t.name}\"")
                     if val is not None:
-                        try:
-                            existing_val_name = self.enum_val_to_name[val]
-                        except:
-                            pass # Non-colliding value
-                        else:
-                            if existing_val_name != name:
-                                raise ValueError("Enum \"{name}\" may not reuse value of \"{existing_val_name}\" in sub-type \"{t.name}\"")
+                        existing_val_name = self.enum_val_to_name.get(val)
+                        if existing_val_name is not None and existing_val_name != name:
+                            raise ValueError("Enum \"{name}\" may not reuse value of \"{existing_val_name}\" in sub-type \"{t.name}\"")
                         new_enum_val_to_name[val] = name
                         new_enum_name_to_val[name] = val
                         if val >= next_val:

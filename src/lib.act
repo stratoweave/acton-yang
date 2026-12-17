@@ -20,24 +20,32 @@ class NameRevMap[T](object):
         self.items = {}
 
     def add(self, name: str, revision: ?str, val: T):
-        try:
-            old_revision, old_val = self.items[name]
-        except KeyError:
-            pass
-        else:
+        old = self.items.get(name)
+        if old is not None:
+            old_revision, _old_val = old
             if not eq_optional(revision, old_revision):
                 raise ValueError("Another revision of item {name} already present, old: {optional_str(old_revision)}, new: {optional_str(revision)}")
         self.items[name] = (revision, val)
 
-    def get(self, name: str, revision: ?str = None) -> T:
-        actual_revision, val = self.items[name]
-        if revision is not None and revision != actual_revision:
-            raise ValueError("Mismatching revision requested: {optional_str(revision)}, actual: {optional_str(actual_revision)}")
-        return val
+    def get(self, name: str, revision: ?str = None) -> ?T:
+        """Get the item with this name, or None if there is no such item
 
-    def pop(self, name: str, revision: ?str = None) -> T:
+        Raises ValueError if a revision is given and the item has another one.
+        """
+        item = self.items.get(name)
+        if item is not None:
+            actual_revision, val = item
+            if revision is not None and revision != actual_revision:
+                raise ValueError("Mismatching revision requested: {optional_str(revision)}, actual: {optional_str(actual_revision)}")
+            return val
+        return None
+
+    def pop(self, name: str, revision: ?str = None) -> ?T:
+        """Remove and give the item with this name, or None if there is no such item
+        """
         val = self.get(name, revision)
-        del self.items[name]
+        if val is not None:
+            del self.items[name]
         return val
 
     def pop_any(self) -> T:
@@ -125,11 +133,8 @@ def _merge_submodules(m: yschema.Module, submodules: NameRevMap[yschema.Submodul
         combined_import_prefixes.add(import.module, import.revision_date, import.prefix)
 
     for include in m.include:
-        try:
-            submod = submodules.get(include.module, include.revision_date)
-        except KeyError:
-            raise ValueError("{m.name} - submodule {include.module} not found.")
-        else:
+        submod = submodules.get(include.module, include.revision_date)
+        if submod is not None:
             include.revision_date = submod.get_modrev().rev
             # Track all prefix remappings needed when merging submodule into parent:
             # 1. Submodule uses different prefix for parent module (belongs-to)
@@ -142,9 +147,14 @@ def _merge_submodules(m: yschema.Module, submodules: NameRevMap[yschema.Submodul
                 prefix_remaps[submod.belongs_to.prefix] = m.prefix
 
             for sub_import in submod.import:
-                try:
-                    import_prefix = combined_import_prefixes.get(sub_import.module, sub_import.revision_date)
-                except KeyError:
+                import_prefix = combined_import_prefixes.get(sub_import.module, sub_import.revision_date)
+                if import_prefix is not None:
+                    # Case 2: Same module already imported by parent (or another submodule)
+                    if sub_import.prefix != import_prefix:
+                        # Remap to use parent's prefix for this module
+                        prefix_remaps[sub_import.prefix] = import_prefix
+                    # else: # Same module, same prefix. We're fine!
+                else:
                     # New import - not yet in parent
                     prefix_to_use = sub_import.prefix
 
@@ -167,12 +177,6 @@ def _merge_submodules(m: yschema.Module, submodules: NameRevMap[yschema.Submodul
                                                     parent=m)
 
                     m.import.append(new_import)
-                else:
-                    # Case 2: Same module already imported by parent (or another submodule)
-                    if sub_import.prefix != import_prefix:
-                        # Remap to use parent's prefix for this module
-                        prefix_remaps[sub_import.prefix] = import_prefix
-                    # else: # Same module, same prefix. We're fine!
 
             for c in submod.children:
                 # Set parent attribute for direct children only
@@ -253,6 +257,8 @@ def _merge_submodules(m: yschema.Module, submodules: NameRevMap[yschema.Submodul
                     ext.remap_prefix_references(old_pfx, new_pfx)
 
             m.exts.extend(submod.exts)
+        else:
+            raise ValueError("{m.name} - submodule {include.module} not found.")
 
 
 def _build_modules(snodes: list[yschema.SchemaNode]) -> NameRevMap[yschema.Module]:
@@ -333,11 +339,9 @@ def compile_modules(modules: NameRevMap[yschema.Module]) -> list[yschema.Module]
                 # Push first remaining import to build stack
                 m_import = unresolved_imports.pop()
                 build_stack.append((m, unresolved_imports))
-                try:
-                    imported_module = modules.pop(m_import.module, m_import.revision_date)
-                except KeyError:
-                    pass # Import either already processed, missing or cyclic
-                else:
+                # None if the import is already processed, missing or cyclic
+                imported_module = modules.pop(m_import.module, m_import.revision_date)
+                if imported_module is not None:
                     build_stack.append((imported_module, list(imported_module.import)))
             else:
                 try:
