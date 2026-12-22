@@ -1,7 +1,7 @@
 Container({
   Id('http://example.com/acme', 'foo'): Container({
     Id('http://example.com/acme', 'a'): Leaf(u64(1)),
-    Id('http://example.com/acme', 'l1'): List([Id('http://example.com/acme', 'name')], elements=[
+    Id('http://example.com/acme', 'l1'): List(ilist([Id('http://example.com/acme', 'name')]), elements=[
       Container({
         Id('http://example.com/acme', 'name'): Leaf('k1'),
         Id('http://example.com/acme', 'n1'): Leaf(u64(1)),

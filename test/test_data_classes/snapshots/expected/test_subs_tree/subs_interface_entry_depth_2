@@ -1,4 +1,4 @@
-SubscriptionSpec(period=1000000000, on_change=False, filt=FNode(Id('http://example.com/filter-test', 'interfaces'), [FNode(Id('http://example.com/filter-test', 'interface'), [FNode(Id('http://example.com/filter-test', 'name'), 'eth0'), FNode(Id('http://example.com/filter-test', 'name')), FNode(Id('http://example.com/filter-test', 'description')), FNode(Id('http://example.com/filter-test', 'type')), FNode(Id('http://example.com/filter-test', 'enabled')), FNode(Id('http://example.com/filter-test', 'admin-status')), FNode(Id('http://example.com/filter-test', 'oper-status')), FNode(Id('http://example.com/filter-test', 'last-change')), FNode(Id('http://example.com/filter-test', 'statistics'), [FNode(Id('http://example.com/filter-test', 'in-octets')), FNode(Id('http://example.com/filter-test', 'out-octets'))]), FNode(Id('http://example.com/filter-test', 'ipv4'), [FNode(Id('http://example.com/filter-test', 'mtu'))]), FNode(Id('http://example.com/filter-test', 'ipv6'), [FNode(Id('http://example.com/filter-test', 'mtu'))]), FNode(Id('http://example.com/filter-test', 'address'), [FNode(Id('http://example.com/filter-test', 'ip')), FNode(Id('http://example.com/filter-test', 'prefix-length'))])])]))
+SubscriptionSpec(period=1000000000, on_change=False, filt=FNode(Id('http://example.com/filter-test', 'interfaces'), ilist([FNode(Id('http://example.com/filter-test', 'interface'), ilist([FNode(Id('http://example.com/filter-test', 'name'), 'eth0'), FNode(Id('http://example.com/filter-test', 'name')), FNode(Id('http://example.com/filter-test', 'description')), FNode(Id('http://example.com/filter-test', 'type')), FNode(Id('http://example.com/filter-test', 'enabled')), FNode(Id('http://example.com/filter-test', 'admin-status')), FNode(Id('http://example.com/filter-test', 'oper-status')), FNode(Id('http://example.com/filter-test', 'last-change')), FNode(Id('http://example.com/filter-test', 'statistics'), ilist([FNode(Id('http://example.com/filter-test', 'in-octets')), FNode(Id('http://example.com/filter-test', 'out-octets'))])), FNode(Id('http://example.com/filter-test', 'ipv4'), ilist([FNode(Id('http://example.com/filter-test', 'mtu'))])), FNode(Id('http://example.com/filter-test', 'ipv6'), ilist([FNode(Id('http://example.com/filter-test', 'mtu'))])), FNode(Id('http://example.com/filter-test', 'address'), ilist([FNode(Id('http://example.com/filter-test', 'ip')), FNode(Id('http://example.com/filter-test', 'prefix-length'))]))]))])))
 
 NETCONF XML subtree filter:
 <interfaces xmlns="http://example.com/filter-test">
@@ -31,9 +31,9 @@ NETCONF XML subtree filter:
 Filtered gdata tree:
 Container({
   Id('http://example.com/filter-test', 'interfaces'): Container({
-    Id('http://example.com/filter-test', 'interface'): List([Id('http://example.com/filter-test', 'name')], elements=[
+    Id('http://example.com/filter-test', 'interface'): List(ilist([Id('http://example.com/filter-test', 'name')]), elements=[
       Container({
-        Id('http://example.com/filter-test', 'address'): List([Id('http://example.com/filter-test', 'ip')], elements=[
+        Id('http://example.com/filter-test', 'address'): List(ilist([Id('http://example.com/filter-test', 'ip')]), elements=[
           Container({
             Id('http://example.com/filter-test', 'ip'): Leaf('10.0.0.1'),
             Id('http://example.com/filter-test', 'prefix-length'): Leaf(u64(24))

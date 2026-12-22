@@ -2,6 +2,6 @@ Container({
   Id('urn:example:y1', 'c'): Container({
     Id('urn:example:y1', 'n'): Leaf(u64(7)),
     Id('urn:example:y1', 'ref'): Leaf(u64(7)),
-    Id('urn:example:y1', 'refs'): LeafList([LeafListEntryMerge(u64(7)), LeafListEntryMerge(u64(8))])
+    Id('urn:example:y1', 'refs'): LeafList(ilist([LeafListEntryMerge(u64(7)), LeafListEntryMerge(u64(8))]))
   }, ns='urn:example:y1', module='y1')
 })

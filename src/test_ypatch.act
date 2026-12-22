@@ -32,7 +32,7 @@ def _netinfra(dt: ?str, extra_router: bool) -> gdata.Container:
     routers.append(gdata.Container(rtr1_children))
     if extra_router:
         routers.append(gdata.Container({gdata.Id(NS, "name"): gdata.Leaf("rtr2")}))
-    router_list = gdata.List([gdata.Id(NS, "name")], routers)
+    router_list = gdata.List(ilist([gdata.Id(NS, "name")]), routers)
     netinfra = gdata.Container({gdata.Id(NS, "router"): router_list})
     return gdata.Container({gdata.Id(NS, "netinfra"): netinfra})
 
@@ -124,9 +124,9 @@ def _test_diff_identical():
 def _test_diff_leaflist():
     """Leaf-list delta -> remove + merge edits with =value selectors."""
     old = gdata.Container({gdata.Id(NS, "c"): gdata.Container({
-        gdata.Id(NS, "ll"): gdata.LeafList([gdata.LeafListEntryMerge("a"), gdata.LeafListEntryMerge("b")])})})
+        gdata.Id(NS, "ll"): gdata.LeafList(ilist([gdata.LeafListEntryMerge("a"), gdata.LeafListEntryMerge("b")]))})})
     new = gdata.Container({gdata.Id(NS, "c"): gdata.Container({
-        gdata.Id(NS, "ll"): gdata.LeafList([gdata.LeafListEntryMerge("a"), gdata.LeafListEntryMerge("c")])})})
+        gdata.Id(NS, "ll"): gdata.LeafList(ilist([gdata.LeafListEntryMerge("a"), gdata.LeafListEntryMerge("c")]))})})
     edits = ypatch.diff_to_edits(gdata.diff(old, new))
     testing.assertEqual(len(edits), 2, "expected 2 leaf-list edits")
     by_target: dict[str, ypatch.Edit] = {}

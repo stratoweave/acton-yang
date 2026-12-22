@@ -1,4 +1,4 @@
-SubscriptionSpec(period=1000000000, on_change=False, filt=FNode(Id('http://example.com/filter-test', 'interfaces'), [FNode(Id('http://example.com/filter-test', 'interface'), [FNode(Id('http://example.com/filter-test', 'name'), 'eth0')])]))
+SubscriptionSpec(period=1000000000, on_change=False, filt=FNode(Id('http://example.com/filter-test', 'interfaces'), ilist([FNode(Id('http://example.com/filter-test', 'interface'), ilist([FNode(Id('http://example.com/filter-test', 'name'), 'eth0')]))])))
 
 NETCONF XML subtree filter:
 <interfaces xmlns="http://example.com/filter-test">
@@ -10,9 +10,9 @@ NETCONF XML subtree filter:
 Filtered gdata tree:
 Container({
   Id('http://example.com/filter-test', 'interfaces'): Container({
-    Id('http://example.com/filter-test', 'interface'): List([Id('http://example.com/filter-test', 'name')], elements=[
+    Id('http://example.com/filter-test', 'interface'): List(ilist([Id('http://example.com/filter-test', 'name')]), elements=[
       Container({
-        Id('http://example.com/filter-test', 'address'): List([Id('http://example.com/filter-test', 'ip')], elements=[
+        Id('http://example.com/filter-test', 'address'): List(ilist([Id('http://example.com/filter-test', 'ip')]), elements=[
           Container({
             Id('http://example.com/filter-test', 'ip'): Leaf('10.0.0.1'),
             Id('http://example.com/filter-test', 'prefix-length'): Leaf(u64(24))

@@ -52,7 +52,7 @@ def _q(name: str) -> ygdata.Id:
 
 
 KEY = _q("name")
-KEYS: list[ygdata.Id] = [KEY]
+KEYS: ilist[ygdata.Id] = ilist([KEY])
 DEVICE = _q("device")
 EMPTY_PRESENT = _q("empty-present")
 EMPTY_ABSENT = _q("empty-absent")
@@ -117,15 +117,15 @@ def _wide_getters(width: int) -> ygdata.Node:
         (EMPTY_ABSENT, ygdata.Absent(ns=NS, module=MODULE)),
         (CONTAINER, ygdata.Container(ns=NS, module=MODULE)),
         (CHILD_LIST, ygdata.List(KEYS, ns=NS, module=MODULE)),
-        (INTS, ygdata.LeafList([ygdata.LeafListEntryMerge(1)], ns=NS, module=MODULE)),
-        (U64S, ygdata.LeafList([ygdata.LeafListEntryMerge(u64(1))], ns=NS, module=MODULE)),
-        (STRS, ygdata.LeafList([ygdata.LeafListEntryMerge("one")], ns=NS, module=MODULE)),
-        (BYTESS, ygdata.LeafList([ygdata.LeafListEntryMerge(b"one")], ns=NS, module=MODULE)),
-        (DECIMALS, ygdata.LeafList([ygdata.LeafListEntryMerge(Decimal(1, 0))], ns=NS, module=MODULE)),
-        (BOOLS, ygdata.LeafList([ygdata.LeafListEntryMerge(True)], ns=NS, module=MODULE)),
-        (VALUES, ygdata.LeafList([ygdata.LeafListEntryMerge("one")], ns=NS, module=MODULE)),
-        (IDENTITYREFS, ygdata.LeafList([ygdata.LeafListEntryMerge(Identityref("one", NS, MODULE, MODULE))], ns=NS, module=MODULE)),
-        (BITSS, ygdata.LeafList([ygdata.LeafListEntryMerge(["one"])], ns=NS, module=MODULE)),
+        (INTS, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(1)]), ns=NS, module=MODULE)),
+        (U64S, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(u64(1))]), ns=NS, module=MODULE)),
+        (STRS, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge("one")]), ns=NS, module=MODULE)),
+        (BYTESS, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(b"one")]), ns=NS, module=MODULE)),
+        (DECIMALS, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(Decimal(1, 0))]), ns=NS, module=MODULE)),
+        (BOOLS, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(True)]), ns=NS, module=MODULE)),
+        (VALUES, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge("one")]), ns=NS, module=MODULE)),
+        (IDENTITYREFS, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(Identityref("one", NS, MODULE, MODULE))]), ns=NS, module=MODULE)),
+        (BITSS, ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(["one"])]), ns=NS, module=MODULE)),
     ]
     return ygdata.Container(dict(_unrelated_children(width) + selected))
 
@@ -192,7 +192,7 @@ def _device_list(tree: ?ygdata.Node) -> ygdata.List:
 
 def _key_pred(i: int) -> ygdata.FNode:
     """A root filter selecting /device[name=...] for entry i."""
-    return ygdata.FNode(children=[ygdata.FNode(DEVICE, children=[ygdata.FNode(KEY, value_match=_dev_name(i))])])
+    return ygdata.FNode(children=ilist([ygdata.FNode(DEVICE, children=ilist([ygdata.FNode(KEY, value_match=_dev_name(i))]))]))
 
 
 def _count(tree: ?ygdata.Node, expected: int) -> None:
@@ -415,12 +415,272 @@ def _test_patch_edits_each(t: testing.SyncT):
                 ypatch.edit_to_gdata(schema, e)
 
 
+# Leaf-lists and lists ordered by the user, EACH operations per body that
+# name one entry. Scale is the number of entries.
+
+TAGS = _q("tags")
+RULE = _q("rule")
+LOG = _q("log")
+
+# Edits in a row, each to the result of the one before, in a body of
+# _test_leaflist_edits_encode.
+EDITS = 1000
+
+
+def _tag_entries(start: int, count: int) -> ilist[ygdata.LeafListEntry]:
+    return freeze([ygdata.LeafListEntryMerge(_dev_name(i)) for i in range(start, start + count)])
+
+
+def _tags(entries: ilist[ygdata.LeafListEntry], user_order: bool=True) -> ygdata.Container:
+    return ygdata.Container({TAGS: ygdata.LeafList(entries, user_order=user_order, ns=NS, module=MODULE)})
+
+
+def _tag_pred(i: int) -> ygdata.FNode:
+    """A root filter selecting /tags[.=...] for entry i."""
+    return ygdata.FNode(children=ilist([ygdata.FNode(TAGS, value_match=_dev_name(i))]))
+
+
+def _count_tags(tree: ?ygdata.Node, expected: int) -> None:
+    n = 0
+    if tree is not None:
+        ll = tree.children.get(TAGS)
+        if isinstance(ll, ygdata.LeafList):
+            n = len(ll.entries)
+    if n != expected:
+        raise ValueError("expected {expected} leaf-list entries, got {n}")
+
+
+def _rules(elements: list[ygdata.Node]) -> ygdata.Container:
+    return ygdata.Container({RULE: ygdata.OList(KEYS, elements, ns=NS, module=MODULE)})
+
+
+def _rule_pred(i: int) -> ygdata.FNode:
+    """A root filter selecting /rule[name=...] for entry i."""
+    return ygdata.FNode(children=ilist([ygdata.FNode(RULE, children=ilist([ygdata.FNode(KEY, value_match=_dev_name(i))]))]))
+
+
+def _absent_elem(i: int) -> ygdata.Node:
+    return ygdata.Absent({KEY: ygdata.Leaf(_dev_name(i), ns=NS, module=MODULE)})
+
+
+def _count_rules(tree: ?ygdata.Node, expected: int) -> None:
+    n = 0
+    if tree is not None:
+        l = tree.children.get(RULE)
+        if isinstance(l, ygdata.OList):
+            n = len(l.order)
+    if n != expected:
+        raise ValueError("expected {expected} ordered entries, got {n}")
+
+
+def _log(start: int, count: int) -> ygdata.Container:
+    return ygdata.Container({LOG: ygdata.KeylessList(freeze(_sparse_elements(count) if start == 0 else [_sparse_elem(start)]), ns=NS, module=MODULE)})
+
+
+def _count_log(tree: ?ygdata.Node, expected: int) -> None:
+    n = 0
+    if tree is not None:
+        l = tree.children.get(LOG)
+        if isinstance(l, ygdata.KeylessList):
+            n = len(l.elements)
+    if n != expected:
+        raise ValueError("expected {expected} keyless entries, got {n}")
+
+
+def _test_leaflist_patch_add_each(t: testing.SyncT):
+    """patch adding one leaf-list entry"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    patches = [_tags(_tag_entries(t.scale() + i, 1)) for i in range(EACH)]
+    for n in t.loop():
+        for p in patches:
+            _count_tags(ygdata.patch(tree, p), n + 1)
+
+
+def _test_leaflist_patch_move_each(t: testing.SyncT):
+    """patch moving one leaf-list entry to the end"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    patches = [_tags(ilist([ygdata.LeafListEntryReplace(_dev_name(_spread(i, t.scale())))])) for i in range(EACH)]
+    for n in t.loop():
+        for p in patches:
+            _count_tags(ygdata.patch(tree, p), n)
+
+
+def _test_leaflist_patch_delete_each(t: testing.SyncT):
+    """patch deleting one leaf-list entry"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    patches = [_tags(ilist([ygdata.LeafListEntryDelete(_dev_name(_spread(i, t.scale())))])) for i in range(EACH)]
+    for n in t.loop():
+        for p in patches:
+            _count_tags(ygdata.patch(tree, p), n - 1)
+
+
+def _test_leaflist_merge_each(t: testing.SyncT):
+    """merge of a leaf-list ordered by the user with one entry"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    ones = [_tags(_tag_entries(t.scale() + i, 1)) for i in range(EACH)]
+    for n in t.loop():
+        for one in ones:
+            _count_tags(ygdata.merge(tree, one), n + 1)
+
+
+def _test_leaflist_merge_system_each(t: testing.SyncT):
+    """merge of a leaf-list ordered by the system, which sorts, with one entry"""
+    tree = _tags(_tag_entries(0, t.scale()), user_order=False)
+    ones = [_tags(_tag_entries(t.scale() + i, 1), user_order=False) for i in range(EACH)]
+    for n in t.loop():
+        for one in ones:
+            _count_tags(ygdata.merge(tree, one), n + 1)
+
+
+def _test_leaflist_prune_each(t: testing.SyncT):
+    """prune removing one leaf-list entry"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    for n in t.loop():
+        for i in range(EACH):
+            _count_tags(ygdata.prune(tree, _tag_pred(_spread(i, n))), n - 1)
+
+
+def _test_leaflist_diff_each(t: testing.SyncT):
+    """diff of a leaf-list against one without one of its entries"""
+    entries = _tag_entries(0, t.scale())
+    tree = _tags(entries)
+    changed: list[ygdata.Node] = []
+    for i in range(EACH):
+        gone = _spread(i, t.scale())
+        changed.append(_tags(entries[:gone] + entries[gone + 1:]))
+    for n in t.loop():
+        for c in changed:
+            _count_tags(ygdata.diff(tree, c), 1)
+
+
+def _test_leaflist_diff_system_each(t: testing.SyncT):
+    """diff of a leaf-list ordered by the system against one without one of
+    its entries"""
+    entries = _tag_entries(0, t.scale())
+    tree = _tags(entries, user_order=False)
+    changed: list[ygdata.Node] = []
+    for i in range(EACH):
+        gone = _spread(i, t.scale())
+        changed.append(_tags(entries[:gone] + entries[gone + 1:], user_order=False))
+    for n in t.loop():
+        for c in changed:
+            _count_tags(ygdata.diff(tree, c), 1)
+
+
+def _test_leaflist_to_xmlstr(t: testing.SyncT):
+    """XML encoding of a leaf-list to a string"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    for n in t.loop():
+        assert len(tree.to_xmlstr()) > n
+
+
+def _test_leaflist_to_json_str(t: testing.SyncT):
+    """JSON encoding of a leaf-list"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    for n in t.loop():
+        assert len(tree.to_json_str()) > n
+
+
+def _test_leaflist_edits_encode(t: testing.SyncT):
+    """EDITS patches in a row, which add and delete an entry in turn, and the
+    JSON encoding of the result"""
+    tree = _tags(_tag_entries(0, t.scale()))
+    patches: list[ygdata.Node] = []
+    present = list(range(t.scale()))
+    for i in range(EDITS // 2):
+        patches.append(_tags(_tag_entries(t.scale() + i, 1)))
+        present.append(t.scale() + i)
+        victim = present.pop(_spread(i, len(present)))
+        patches.append(_tags(ilist([ygdata.LeafListEntryDelete(_dev_name(victim))])))
+    for n in t.loop():
+        res: ?ygdata.Node = tree
+        for p in patches:
+            res = ygdata.patch(res, p)
+        _count_tags(res, n)
+        if res is not None:
+            assert len(res.to_json_str()) > n
+
+
+def _test_olist_patch_add_each(t: testing.SyncT):
+    """patch adding one entry to a list ordered by the user"""
+    tree = _rules(_elements(0, t.scale(), 1))
+    patches = [_rules(_elements(t.scale() + i, 1, 1)) for i in range(EACH)]
+    for n in t.loop():
+        for p in patches:
+            _count_rules(ygdata.patch(tree, p), n + 1)
+
+
+def _test_olist_patch_change_each(t: testing.SyncT):
+    """patch changing one entry of a list ordered by the user"""
+    tree = _rules(_elements(0, t.scale(), 1))
+    patches = [_rules(_elements(_spread(i, t.scale()), 1, 2)) for i in range(EACH)]
+    for n in t.loop():
+        for p in patches:
+            _count_rules(ygdata.patch(tree, p), n)
+
+
+def _test_olist_patch_delete_each(t: testing.SyncT):
+    """patch deleting one entry of a list ordered by the user"""
+    tree = _rules(_elements(0, t.scale(), 1))
+    patches = [_rules([_absent_elem(_spread(i, t.scale()))]) for i in range(EACH)]
+    for n in t.loop():
+        for p in patches:
+            _count_rules(ygdata.patch(tree, p), n - 1)
+
+
+def _test_olist_merge_each(t: testing.SyncT):
+    """merge of a list ordered by the user with one new entry"""
+    tree = _rules(_elements(0, t.scale(), 1))
+    ones = [_rules(_elements(t.scale() + i, 1, 1)) for i in range(EACH)]
+    for n in t.loop():
+        for one in ones:
+            _count_rules(ygdata.merge(tree, one), n + 1)
+
+
+def _test_olist_prune_each(t: testing.SyncT):
+    """prune removing one entry of a list ordered by the user"""
+    tree = _rules(_elements(0, t.scale(), 1))
+    for n in t.loop():
+        for i in range(EACH):
+            _count_rules(ygdata.prune(tree, _rule_pred(_spread(i, n))), n - 1)
+
+
+def _test_olist_diff_each(t: testing.SyncT):
+    """diff of a list ordered by the user against one with one entry changed"""
+    a = _elements(0, t.scale(), 1)
+    tree = _rules(a)
+    changed: list[ygdata.Node] = []
+    for i in range(EACH):
+        b = list(a)
+        b[_spread(i, t.scale())] = _elem(_spread(i, t.scale()), 2)
+        changed.append(_rules(b))
+    for n in t.loop():
+        for c in changed:
+            _count_rules(ygdata.diff(tree, c), 1)
+
+
+def _test_olist_to_json_str(t: testing.SyncT):
+    """JSON encoding of a list ordered by the user"""
+    tree = _rules(_elements(0, t.scale(), 1))
+    for n in t.loop():
+        assert len(tree.to_json_str()) > n
+
+
+def _test_keyless_merge_each(t: testing.SyncT):
+    """merge of a list without keys with one entry"""
+    tree = _log(0, t.scale())
+    ones = [_log(t.scale() + i, 1) for i in range(EACH)]
+    for n in t.loop():
+        for one in ones:
+            _count_log(ygdata.merge(tree, one), n + 1)
+
+
 # Wide-container operations, EACH per body.
 
 def _test_prune_container_miss_wide(t: testing.SyncT):
     """prune naming a missing child in a wide container"""
     tree = ygdata.Container(dict(_unrelated_children(t.scale())))
-    filt = ygdata.FNode(children=[ygdata.FNode(_q("missing"))])
+    filt = ygdata.FNode(children=ilist([ygdata.FNode(_q("missing"))]))
     for n in t.loop():
         for _ in range(EACH):
             res = ygdata.prune(tree, filt)

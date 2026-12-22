@@ -1,4 +1,4 @@
-FNode(Id('http://example.com/filter-test', 'system-state'), [FNode(Id('http://example.com/filter-test', 'clock'))])
+FNode(Id('http://example.com/filter-test', 'system-state'), ilist([FNode(Id('http://example.com/filter-test', 'clock'))]))
 
 NETCONF XML subtree filter:
 <system-state xmlns="http://example.com/filter-test">

@@ -24,7 +24,7 @@ def _entry(name: str, tail: ?ygdata.FNode=None) -> ygdata.FNode:
     children: list[ygdata.FNode] = [ygdata.FNode(_q("name"), value_match=name)]
     if tail is not None:
         children.append(tail)
-    return ygdata.FNode(_q("device"), children=children)
+    return ygdata.FNode(_q("device"), children=freeze(children))
 
 
 def _test_equal_paths_hash_alike():
@@ -43,7 +43,7 @@ def _test_different_paths_stay_apart():
     s.add(_entry("dev-1"))
     s.add(_entry("dev-2"))
     s.add(_entry("dev-1", ygdata.FNode(_q("value"))))
-    s.add(ygdata.FNode(_q("node"), children=[ygdata.FNode(_q("name"), value_match="dev-1")]))
+    s.add(ygdata.FNode(_q("node"), children=ilist([ygdata.FNode(_q("name"), value_match="dev-1")])))
     testing.assertEqual(len(s), 4)
     testing.assertFalse(_entry("dev-3") in s)
 

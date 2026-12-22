@@ -1,10 +1,10 @@
 Container({
   Id('http://example.com/foo', 'nested'): Container({
     Id('http://example.com/foo', 'inner'): Container({
-      Id('http://example.com/foo', 'li1'): List([Id('http://example.com/foo', 'name')], elements=[
+      Id('http://example.com/foo', 'li1'): List(ilist([Id('http://example.com/foo', 'name')]), elements=[
         Container({
           Id('http://example.com/foo', 'name'): Leaf('AAA'),
-          Id('http://example.com/foo', 'li2'): List([Id('http://example.com/foo', 'key1'), Id('http://example.com/foo', 'key2')], elements=[
+          Id('http://example.com/foo', 'li2'): List(ilist([Id('http://example.com/foo', 'key1'), Id('http://example.com/foo', 'key2')]), elements=[
             Container({
               Id('http://example.com/foo', 'key1'): Leaf('BBB'),
               Id('http://example.com/foo', 'key2'): Leaf('CCC'),

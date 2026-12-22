@@ -56,10 +56,10 @@ def _merged_filter(want: set[gdata.SubscriptionSpec]) -> ?gdata.FNode:
             if filt.name is not None:
                 top_children.append(filt)
             else:
-                top_children.extend(filt.children)
+                top_children.extend(list(filt.children))
     if len(top_children) == 0:
         return None
-    return gdata.FNode(children=gdata.filter_merge_list(top_children))
+    return gdata.FNode(children=freeze(gdata.filter_merge_list(top_children)))
 
 
 class MockSubscriptionTreeProvider(gdata.TreeProvider):

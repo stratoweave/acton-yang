@@ -102,7 +102,7 @@ def resolve_path(root: yschema.DRoot, path: list[str]) -> list[PathElement]:
     return result
 
 
-def resolve_fields(target: yschema.DNode, expr: str) -> list[ygdata.FNode]:
+def resolve_fields(target: yschema.DNode, expr: str) -> ilist[ygdata.FNode]:
     """Resolve the RESTCONF fields query param against the target schema,
     returning FNode expressions.
 
@@ -119,14 +119,14 @@ def resolve_fields(target: yschema.DNode, expr: str) -> list[ygdata.FNode]:
     return res.nodes
 
 
-def _resolve_fields_expr(parent: yschema.DNode, expr: str, pos: int) -> (nodes: list[ygdata.FNode], pos: int):
+def _resolve_fields_expr(parent: yschema.DNode, expr: str, pos: int) -> (nodes: ilist[ygdata.FNode], pos: int):
     """The FNodes of individual fields-expr selections separated with ";", at pos, below the parent schema node"""
     res = _resolve_fields_path(parent, expr, pos)
     nodes = [res.node]
     while res.pos < len(expr) and expr[res.pos] == ";":
         res = _resolve_fields_path(parent, expr, res.pos + 1)
         nodes.append(res.node)
-    return (nodes=ygdata.filter_merge_list(nodes), pos=res.pos)
+    return (nodes=freeze(ygdata.filter_merge_list(nodes)), pos=res.pos)
 
 
 def _resolve_fields_path(parent: yschema.DNode, expr: str, pos: int) -> (node: ygdata.FNode, pos: int):
@@ -149,7 +149,7 @@ def _resolve_fields_path(parent: yschema.DNode, expr: str, pos: int) -> (node: y
         raise ValueError("Invalid fields at position {pos}: {name} is not a data node")
     if end < len(expr) and expr[end] == "/":
         res = _resolve_fields_path(child, expr, end + 1)
-        return (node=ygdata.FNode(child.gname, children=[res.node]), pos=res.pos)
+        return (node=ygdata.FNode(child.gname, children=freeze([res.node])), pos=res.pos)
     if end < len(expr) and expr[end] == "(":
         res = _resolve_fields_expr(child, expr, end + 1)
         if res.pos < len(expr) and expr[res.pos] == ")":
@@ -158,7 +158,7 @@ def _resolve_fields_path(parent: yschema.DNode, expr: str, pos: int) -> (node: y
     return (node=ygdata.FNode(child.gname), pos=end)
 
 
-def select_fields(data: ygdata.Node, fields: list[ygdata.FNode]) -> ?ygdata.Node:
+def select_fields(data: ygdata.Node, fields: ilist[ygdata.FNode]) -> ?ygdata.Node:
     """Return the part of data that fields selects (RFC 8040 4.8.3).
 
     The fields parameter has one FNode for each selected child of data, as
@@ -180,7 +180,7 @@ def select_fields(data: ygdata.Node, fields: list[ygdata.FNode]) -> ?ygdata.Node
         if len(elements) == 0:
             return None
         if isinstance(data, ygdata.OList):
-            return ygdata.OList(data.keys, ns=data.ns, module=data.module, by_key_order=(elements, [k for k in data.order if k in elements]))
+            return ygdata.OList(data.keys, ns=data.ns, module=data.module, by_key_order=(elements, freeze([k for k in data.order if k in elements])))
         return ygdata.List(data.keys, ns=data.ns, module=data.module, by_key=elements)
     if isinstance(data, ygdata.KeylessList):
         elements = []
@@ -190,11 +190,11 @@ def select_fields(data: ygdata.Node, fields: list[ygdata.FNode]) -> ?ygdata.Node
                 elements.append(sel)
         if len(elements) == 0:
             return None
-        return ygdata.KeylessList(elements, ns=data.ns, module=data.module)
+        return ygdata.KeylessList(freeze(elements), ns=data.ns, module=data.module)
     raise ValueError("Unexpected node type for fields: {type(data)}")
 
 
-def _select_fields_children(data: ygdata.Node, fields: list[ygdata.FNode], keys: ?list[ygdata.Id]=None) -> ?ygdata.Node:
+def _select_fields_children(data: ygdata.Node, fields: ilist[ygdata.FNode], keys: ?ilist[ygdata.Id]=None) -> ?ygdata.Node:
     """data narrowed to its keys and the children that fields selects, or
     None if fields selects nothing in data."""
     if isinstance(data, ygdata.Container):

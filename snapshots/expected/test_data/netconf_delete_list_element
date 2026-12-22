@@ -1,6 +1,6 @@
 Container({
   Id('urn:example:y', 'c1'): Container({
-    Id('urn:example:y', 'l2'): List([Id('urn:example:y', 'k1')], elements=[
+    Id('urn:example:y', 'l2'): List(ilist([Id('urn:example:y', 'k1')]), elements=[
       Delete({
         Id('urn:example:y', 'k1'): Leaf('DEL')
       })

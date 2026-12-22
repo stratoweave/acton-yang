@@ -1,5 +1,5 @@
 Container({
   Id('http://example.com/foo', 'c1'): Container({
-    Id('http://example.com/foo', 'll_identityref'): LeafList([LeafListEntryMerge(Identityref('fooy', ns='http://example.com/foo', mod='foo', pfx='f')), LeafListEntryMerge(Identityref('bary', ns='http://example.com/bar', mod='bar', pfx='bar'))])
+    Id('http://example.com/foo', 'll_identityref'): LeafList(ilist([LeafListEntryMerge(Identityref('fooy', ns='http://example.com/foo', mod='foo', pfx='f')), LeafListEntryMerge(Identityref('bary', ns='http://example.com/bar', mod='bar', pfx='bar'))]))
   }, ns='http://example.com/foo', module='foo')
 })

@@ -320,7 +320,7 @@ def _filter_parse_node(root: yschema.DRoot, s: yschema.DNode, data: xml.Node, sp
     if isinstance(s, yschema.DContainer) or isinstance(s, yschema.DList):
         s_inner = _unwrap_dnode_inner(s, spath)
         children = _filter_parse_children(root, s_inner, data, spath)
-        return ygdata.FNode(s.gname, children=children)
+        return ygdata.FNode(s.gname, children=freeze(children))
     if isinstance(s, yschema.DLeaf):
         vm = _filter_value_match(root, s, data, spath)
         return ygdata.FNode(s.gname, value_match=vm)
@@ -364,7 +364,7 @@ def from_filter_xml(root: yschema.DRoot, data: xml.Node, root_path: list[str]=[]
         schema_child = _filter_schema_child(s, child)
         children.append(_filter_parse_node(root, schema_child, child, spath + [PathElement(schema_child)]))
 
-    return ygdata.FNode(None, None, children)
+    return ygdata.FNode(children=freeze(children))
 
 
 def from_filter_xmlstr(root: yschema.DRoot, data: str, root_path: list[str]=[]) -> ygdata.FNode:
@@ -480,12 +480,12 @@ def _test_from_filter_xml_container_select():
     root = _filter_test_schema()
     xml_in = xml.decode('<foo xmlns="http://example.com/acme"><l1>1</l1><l2/></foo>')
     res = from_filter_xml(root, xml_in)
-    exp = ygdata.FNode(None, None, [
-        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=[
+    exp = ygdata.FNode(None, None, ilist([
+        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=ilist([
             ygdata.FNode(ygdata.Id("http://example.com/acme", "l1"), value_match=u64(1)),
             ygdata.FNode(ygdata.Id("http://example.com/acme", "l2")),
-        ]),
-    ])
+        ])),
+    ]))
     testing.assertEqual(res.prsrc(deterministic=True), exp.prsrc(deterministic=True))
 
 
@@ -494,14 +494,14 @@ def _test_from_filter_xml_list_select_leaf():
     root = _filter_test_schema()
     xml_in = xml.decode('<foo xmlns="http://example.com/acme"><l><name>a</name><v/></l></foo>')
     res = from_filter_xml(root, xml_in)
-    exp = ygdata.FNode(None, None, [
-        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=[
-            ygdata.FNode(ygdata.Id("http://example.com/acme", "l"), children=[
+    exp = ygdata.FNode(None, None, ilist([
+        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id("http://example.com/acme", "l"), children=ilist([
                 ygdata.FNode(ygdata.Id("http://example.com/acme", "name"), value_match="a"),
                 ygdata.FNode(ygdata.Id("http://example.com/acme", "v")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     testing.assertEqual(res.prsrc(deterministic=True), exp.prsrc(deterministic=True))
 
 
@@ -510,12 +510,12 @@ def _test_from_filter_xml_leaflist_values():
     root = _filter_test_schema()
     xml_in = xml.decode('<foo xmlns="http://example.com/acme"><ll>2</ll><ll>3</ll></foo>')
     res = from_filter_xml(root, xml_in)
-    exp = ygdata.FNode(None, None, [
-        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=[
+    exp = ygdata.FNode(None, None, ilist([
+        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=ilist([
             ygdata.FNode(ygdata.Id("http://example.com/acme", "ll"), value_match=u64(2)),
             ygdata.FNode(ygdata.Id("http://example.com/acme", "ll"), value_match=u64(3)),
-        ]),
-    ])
+        ])),
+    ]))
     testing.assertEqual(res.prsrc(deterministic=True), exp.prsrc(deterministic=True))
 
 
@@ -524,11 +524,11 @@ def _test_from_filter_xml_wrapper():
     root = _filter_test_schema()
     xml_in = xml.decode('<filter xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><foo xmlns="http://example.com/acme"><l2/></foo></filter>')
     res = from_filter_xml(root, xml_in)
-    exp = ygdata.FNode(None, None, [
-        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=[
+    exp = ygdata.FNode(None, None, ilist([
+        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=ilist([
             ygdata.FNode(ygdata.Id("http://example.com/acme", "l2")),
-        ]),
-    ])
+        ])),
+    ]))
     testing.assertEqual(res.prsrc(deterministic=True), exp.prsrc(deterministic=True))
 
 
@@ -537,13 +537,13 @@ def _test_from_filter_xml_wildcard():
     root = _filter_test_schema()
     xml_in = xml.decode('<foo xmlns="http://example.com/acme"><l><name>a*</name></l></foo>')
     res = from_filter_xml(root, xml_in)
-    exp = ygdata.FNode(None, None, [
-        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=[
-            ygdata.FNode(ygdata.Id("http://example.com/acme", "l"), children=[
+    exp = ygdata.FNode(None, None, ilist([
+        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id("http://example.com/acme", "l"), children=ilist([
                 ygdata.FNode(ygdata.Id("http://example.com/acme", "name"), value_match=ygdata.VWildcard("a*")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     testing.assertEqual(res.prsrc(deterministic=True), exp.prsrc(deterministic=True))
 
 
@@ -562,18 +562,18 @@ def _test_filter_roundtrip_gdata():
     """Round-trip gdata -> XML -> gdata preserves filter structure."""
     root = _filter_test_schema()
     ns = "http://example.com/acme"
-    g1 = ygdata.FNode(None, None, [
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
+    g1 = ygdata.FNode(None, None, ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
             ygdata.FNode(ygdata.Id(ns, "l1"), value_match=u64(1)),
             ygdata.FNode(ygdata.Id(ns, "l2")),
             ygdata.FNode(ygdata.Id(ns, "empty")),
             ygdata.FNode(ygdata.Id(ns, "ll"), value_match=u64(2)),
-            ygdata.FNode(ygdata.Id(ns, "l"), children=[
+            ygdata.FNode(ygdata.Id(ns, "l"), children=ilist([
                 ygdata.FNode(ygdata.Id(ns, "name"), value_match="a"),
                 ygdata.FNode(ygdata.Id(ns, "v")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     xml_out = g1.to_filter_xmlstr(deterministic=True)
     expected = xml.encode_nodes([
         xml.Node("foo", nsdefs=[(None, ns)], children=[

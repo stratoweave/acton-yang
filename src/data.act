@@ -133,7 +133,7 @@ def user_order(ordered_by):
 def list_node(s: yschema.DList, entries: list[ygdata.Node], ns: ?str=None, module: ?str=None) -> ygdata.ListNode:
     """Create the correct gdata.ListNode for the schema DList node"""
     if len(s.key_gnames) == 0:
-        return ygdata.KeylessList(entries, ns=ns, module=module)
+        return ygdata.KeylessList(ilist(entries), ns=ns, module=module)
     if s.ordered_by == "user":
         return ygdata.OList(s.key_gnames, entries, ns=ns, module=module)
     return ygdata.List(s.key_gnames, entries, ns=ns, module=module)
@@ -336,11 +336,12 @@ def from_data_recursive[A(YangData)](root: yschema.DRoot, s: yschema.DNodeInner,
                     # Missing leaf-list value
                     raise ValueError("Error reading {format_schema_path(spath + [PathElement(child)])}: Missing non-optional leaf-list value")
                 if len(entries) > 0:
+                    new_entries = freeze(entries)
                     prev_child = prev_children.get(child.gname)
-                    if isinstance(prev_child, ygdata.LeafList) and prev_child.entries == entries:
+                    if isinstance(prev_child, ygdata.LeafList) and prev_child.entries == new_entries:
                         children[child.gname] = prev_child
                     else:
-                        children[child.gname] = ygdata.LeafList(entries, user_order=user_order(child.ordered_by), ns=ns, module=mod)
+                        children[child.gname] = ygdata.LeafList(new_entries, user_order=user_order(child.ordered_by), ns=ns, module=mod)
                         changed = True
             elif not yschema.is_optional_arg_yang_leaf(child, loose):
                 # Missing leaf-list value
@@ -892,7 +893,7 @@ def _test_pradata():
                 ygdata.Id("urn:example:test", "l1"): ygdata.Leaf("inner value"),
                 ygdata.Id("urn:example:test", "mandatory-leaf"): ygdata.Leaf("required value")
             }, presence=True),
-            ygdata.Id("urn:example:test", "li1"): ygdata.List([ygdata.Id("urn:example:test", "name"), ygdata.Id("urn:example:test", "extra-key")], [
+            ygdata.Id("urn:example:test", "li1"): ygdata.List(ilist([ygdata.Id("urn:example:test", "name"), ygdata.Id("urn:example:test", "extra-key")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:test", "name"): ygdata.Leaf("item1"),
                     ygdata.Id("urn:example:test", "extra-key"): ygdata.Leaf(int(1)),
@@ -956,7 +957,7 @@ def _test_pradata_overlap():
 
     gdata_tree = ygdata.Container({
         ygdata.Id("urn:example:test", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:test", "l1"): ygdata.List([ygdata.Id("urn:example:test", "kl1")], [
+            ygdata.Id("urn:example:test", "l1"): ygdata.List(ilist([ygdata.Id("urn:example:test", "kl1")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:test", "kl1"): ygdata.Leaf("outer-1"),
                     ygdata.Id("urn:example:test", "k1"): ygdata.Leaf("outer-1")
@@ -967,7 +968,7 @@ def _test_pradata_overlap():
                 })
             ]),
             ygdata.Id("urn:example:test", "c1"): ygdata.Container({
-                ygdata.Id("urn:example:test", "l1"): ygdata.List([ygdata.Id("urn:example:test", "kl1")], [
+                ygdata.Id("urn:example:test", "l1"): ygdata.List(ilist([ygdata.Id("urn:example:test", "kl1")]), [
                     ygdata.Container({
                         ygdata.Id("urn:example:test", "kl1"): ygdata.Leaf("inner-1"),
                         ygdata.Id("urn:example:test", "k1"): ygdata.Leaf("inner-1")
@@ -1080,7 +1081,7 @@ def _test_prpaths():
                 ygdata.Id("urn:example:test", "mandatory-leaf"): ygdata.Leaf("required value")
             }, presence=True),
             ygdata.Id("urn:example:test", "c4"): ygdata.Container({}, presence=True),
-            ygdata.Id("urn:example:test", "li1"): ygdata.List([ygdata.Id("urn:example:test", "name"), ygdata.Id("urn:example:test", "extra-key")], [
+            ygdata.Id("urn:example:test", "li1"): ygdata.List(ilist([ygdata.Id("urn:example:test", "name"), ygdata.Id("urn:example:test", "extra-key")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:test", "name"): ygdata.Leaf("item1"),
                     ygdata.Id("urn:example:test", "extra-key"): ygdata.Leaf(int(1)),

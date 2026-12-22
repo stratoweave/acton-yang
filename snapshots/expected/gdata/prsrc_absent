@@ -1,7 +1,7 @@
 Container({
   Id('http://example.com/acme', 'foo'): Container({
     Id('http://example.com/acme', 'a'): Absent(),
-    Id('http://example.com/acme', 'l1'): List([Id('http://example.com/acme', 'name')], elements=[
+    Id('http://example.com/acme', 'l1'): List(ilist([Id('http://example.com/acme', 'name')]), elements=[
       Absent({
         Id('http://example.com/acme', 'name'): Leaf('k1')
       }),
