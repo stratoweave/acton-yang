@@ -1,7 +1,7 @@
 Container({
   Id('http://example.com/foo', 'nested'): Container({
     Id('http://example.com/foo', 'inner'): Container({
-      Id('http://example.com/foo', 'li1'): List([Id('http://example.com/foo', 'name')], elements=[
+      Id('http://example.com/foo', 'li1'): List(ilist([Id('http://example.com/foo', 'name')]), elements=[
         Absent({
           Id('http://example.com/foo', 'name'): Leaf('AAA')
         })

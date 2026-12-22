@@ -2,7 +2,7 @@ Container({
   Id('http://example.com/foo', 'c1'): Container({
     Id('http://example.com/foo', 'l1'): Leaf('foo-foo'),
     Id('http://example.com/foo', 'l3'): Leaf(u64(18446744073709551615)),
-    Id('http://example.com/foo', 'li'): OList([Id('http://example.com/foo', 'name')], elements=[
+    Id('http://example.com/foo', 'li'): OList(ilist([Id('http://example.com/foo', 'name')]), elements=[
       Container({
         Id('http://example.com/foo', 'name'): Leaf('tuta'),
         Id('http://example.com/foo', 'val'): Leaf('baba')
@@ -12,14 +12,14 @@ Container({
         Id('http://example.com/foo', 'val'): Leaf('baba')
       })
     ]),
-    Id('http://example.com/foo', 'll_uint64'): LeafList([LeafListEntryMerge(u64(4)), LeafListEntryMerge(u64(42))]),
-    Id('http://example.com/foo', 'll_str'): LeafList([LeafListEntryMerge('kava'), LeafListEntryMerge('čaj')]),
+    Id('http://example.com/foo', 'll_uint64'): LeafList(ilist([LeafListEntryMerge(u64(4)), LeafListEntryMerge(u64(42))])),
+    Id('http://example.com/foo', 'll_str'): LeafList(ilist([LeafListEntryMerge('kava'), LeafListEntryMerge('čaj')])),
     Id('http://example.com/bar', 'l1'): Leaf('foo-bar', ns='http://example.com/bar', module='bar'),
     Id('http://example.com/bar', 'l2'): Leaf('bar', ns='http://example.com/bar', module='bar')
   }, ns='http://example.com/foo', module='foo'),
   Id('http://example.com/foo', 'pc1'): Container({
     Id('http://example.com/foo', 'foo'): Container({
-      Id('http://example.com/foo', 'l1'): LeafList([LeafListEntryMerge(b'Hello Acton \xf0\x9f\xab\xa1')])
+      Id('http://example.com/foo', 'l1'): LeafList(ilist([LeafListEntryMerge(b'Hello Acton \xf0\x9f\xab\xa1')]))
     })
   }, presence=True, ns='http://example.com/foo', module='foo'),
   Id('http://example.com/foo', 'c.dot'): Container({

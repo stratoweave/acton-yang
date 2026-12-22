@@ -1424,7 +1424,7 @@ class DModule(DNodeInner):
 class DList(DNodeInner):
     if_feature: list[str]
     key: list[str]
-    key_gnames: list[gdata.Id]
+    key_gnames: ilist[gdata.Id]
     max_elements: ?int
     min_elements: int
     must: list[DMust]
@@ -1441,7 +1441,7 @@ class DList(DNodeInner):
         self.gname = gdata.Id(namespace, name)
         self.adata_name = adata_name
         self.key = key
-        self.key_gnames = [gdata.Id(namespace, k) for k in key]
+        self.key_gnames = freeze([gdata.Id(namespace, k) for k in key])
         self.config = config
         self.description = description
         self.if_feature = if_feature

@@ -1,6 +1,6 @@
 Container({
   Id('http://example.com/acme', 'foo'): Container({
     Id('http://example.com/acme', 'a'): Leaf(u64(1)),
-    Id('http://example.com/acme', 'b'): LeafList([LeafListEntryMerge('a'), LeafListEntryMerge('b'), LeafListEntryMerge('c')])
+    Id('http://example.com/acme', 'b'): LeafList(ilist([LeafListEntryMerge('a'), LeafListEntryMerge('b'), LeafListEntryMerge('c')]))
   }, ns='http://example.com/acme', module='acme')
 })

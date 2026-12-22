@@ -1,5 +1,5 @@
 Container({
-  Id('urn:example:y', 'l'): List([Id('urn:example:y', 'k')], ns='urn:example:y', module='y', elements=[
+  Id('urn:example:y', 'l'): List(ilist([Id('urn:example:y', 'k')]), ns='urn:example:y', module='y', elements=[
     Container({
       Id('urn:example:y', 'k'): Leaf('A'),
       Id('urn:example:y', 'v'): Leaf('keep')

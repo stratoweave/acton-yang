@@ -51,7 +51,7 @@ def _render_data(node: ?gdata.Node) -> str:
 
 def _render_subscription(head: str, filt: gdata.FNode) -> str:
     if filt.name is not None:
-        filtered = gdata.filter(_sample_tree(), gdata.FNode(children=[filt]))
+        filtered = gdata.filter(_sample_tree(), gdata.FNode(children=ilist([filt])))
     else:
         filtered = gdata.filter(_sample_tree(), filt)
     return head + "\n\n" + "NETCONF XML subtree filter:\n" + filt.to_filter_xmlstr(pretty=True, deterministic=True) + "\n\n" + _render_data(filtered)

@@ -49,7 +49,7 @@ def _filt_for_segments(segments: list[SubscriptionPath], tail_children: ?list[yg
     if len(segments) == 0:
         if len(actual_tail_children) == 0:
             return None
-        return ygdata.FNode(children=actual_tail_children)
+        return ygdata.FNode(children=ilist(actual_tail_children))
     child: ?ygdata.FNode = None
     for seg in reversed(segments):
         predicates: list[ygdata.FNode] = [p for p in seg.predicates]
@@ -57,7 +57,7 @@ def _filt_for_segments(segments: list[SubscriptionPath], tail_children: ?list[yg
             predicates.append(child)
         elif len(actual_tail_children) > 0:
             predicates.extend(actual_tail_children)
-        child = ygdata.FNode(seg.name, children=predicates)
+        child = ygdata.FNode(seg.name, children=freeze(predicates))
     return child
 
 
@@ -96,7 +96,7 @@ class SubscriptionNode(value):
         path = self._path
         if path is not None:
             return ygdata.SubscriptionSpec(path.filt(tail_children=merged_children), period=period)
-        return ygdata.SubscriptionSpec(ygdata.FNode(children=merged_children), period=period)
+        return ygdata.SubscriptionSpec(ygdata.FNode(children=freeze(merged_children)), period=period)
 
     def _subscribe_select(self, select: list[SubscriptionNode], period: ?value=None) -> ygdata.SubscriptionSpec:
         if len(select) == 0:

@@ -1,14 +1,14 @@
 Container({
   Id('urn:example:y1', 'c1'): Container({
     Id('urn:example:y1', 'l1'): Leaf('Value for l1'),
-    Id('urn:example:y1', 'l2'): List([Id('urn:example:y1', 'k1')], elements=[
+    Id('urn:example:y1', 'l2'): List(ilist([Id('urn:example:y1', 'k1')]), elements=[
       Container({
         Id('urn:example:y1', 'k1'): Leaf('Key 1'),
         Id('urn:example:y1', 'v1'): Leaf('Value for v1')
       })
     ]),
     Id('urn:example:y1', 'lrf2'): Leaf('Key 1'),
-    Id('urn:example:y1', 'll1'): LeafList([LeafListEntryMerge('Item 1'), LeafListEntryMerge('Item 2')]),
-    Id('urn:example:y1', 'll3'): LeafList([LeafListEntryMerge(Decimal(314, -2)), LeafListEntryMerge(Decimal(272, -2))])
+    Id('urn:example:y1', 'll1'): LeafList(ilist([LeafListEntryMerge('Item 1'), LeafListEntryMerge('Item 2')])),
+    Id('urn:example:y1', 'll3'): LeafList(ilist([LeafListEntryMerge(Decimal(314, -2)), LeafListEntryMerge(Decimal(272, -2))]))
   }, ns='urn:example:y1', module='y1')
 })

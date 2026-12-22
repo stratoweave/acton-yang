@@ -117,7 +117,7 @@ def _test_atom_getters():
     missing = ygdata.Id("urn:test", "missing")
     values: list[atom] = [1, u64(1), True, "one", b"one", Decimal(10, -1),
                          Identityref("one", "urn:test", "test", "t")]
-    node = ygdata.Container({entries: ygdata.LeafList([ygdata.LeafListEntryMerge(v) for v in values])})
+    node = ygdata.Container({entries: ygdata.LeafList(freeze([ygdata.LeafListEntryMerge(v) for v in values]))})
     testing.assertEqual(node.get_atoms(entries), values)
     testing.assertEqual(node.get_opt_atoms(entries), values)
     for v in values:
@@ -126,7 +126,7 @@ def _test_atom_getters():
         testing.assertEqual(node.get_opt_atom(leaf), v)
     node = ygdata.Container({
         leaf: ygdata.Leaf(ygdata.Present()),
-        entries: ygdata.LeafList([ygdata.LeafListEntryMerge(ygdata.Present())]),
+        entries: ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(ygdata.Present())])),
     })
     testing.assertEqual(node.get_atom(leaf), True)
     testing.assertEqual(node.get_atoms(entries), [True])
@@ -141,7 +141,7 @@ def _test_atom_getters_reject_bits():
     entries = ygdata.Id("urn:test", "entries")
     node = ygdata.Container({
         leaf: ygdata.Leaf(["one"]),
-        entries: ygdata.LeafList([ygdata.LeafListEntryMerge(["one"])]),
+        entries: ygdata.LeafList(ilist([ygdata.LeafListEntryMerge(["one"])])),
     })
     testing.assertEqual(node.get_bits(leaf), iset(["one"]))
     _expect_value_error(lambda: node.get_atom(leaf))

@@ -177,7 +177,7 @@ def diff_to_edits(d: ?gdata.Node) -> list[Edit]:
         # commas joining a composite key's values stay literal (added afterwards).
         return std.uri.quote(s, safe="")
 
-    def key_pred(elem: gdata.Node, keys: list[gdata.Id]) -> str:
+    def key_pred(elem: gdata.Node, keys: ilist[gdata.Id]) -> str:
         # RESTCONF api-path key selector: =v1,v2 (values only, in key order).
         vals: list[str] = []
         for kn in keys:
@@ -386,7 +386,7 @@ def edit_to_gdata(root: yschema.DRoot, e: Edit) -> gdata.Node:
                 else:
                     entry = gdata.LeafListEntryMerge(parsed)
                 maybe_ns = node_ns(pe, n - 1) and llnode.namespace != ""
-                inner: gdata.Node = gdata.LeafList([entry], user_order(llnode.ordered_by),
+                inner: gdata.Node = gdata.LeafList(freeze([entry]), user_order(llnode.ordered_by),
                                                    ns=llnode.namespace if maybe_ns else None,
                                                    module=llnode.module if maybe_ns else None)
                 return wrap_to_root(pe, inner)

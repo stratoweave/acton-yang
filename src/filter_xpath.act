@@ -126,7 +126,7 @@ def fnode_for_step(root: yschema.DRoot, schema_node: yschema.DNode, step: xpath.
     return ygdata.FNode(
         schema_node.gname,
         value_match=value_match,
-        children=children,
+        children=freeze(children),
     )
 
 
@@ -152,13 +152,13 @@ def from_xpath(root: yschema.DRoot, path: str) -> ygdata.FNode:
 
     child: ?ygdata.FNode = None
     for segment in reversed(segments):
-        children = [c for c in segment.children]
+        children = segment.children
         if child is not None:
-            children.append(child)
+            children += freeze([child])
         child = ygdata.FNode(segment.name, value_match=segment.value_match, children=children)
 
     if child is not None:
-        return ygdata.FNode(children=[child])
+        return ygdata.FNode(children=freeze([child]))
     return ygdata.FNode()
 
 
@@ -212,11 +212,11 @@ def schema_filter_merge(parent: yschema.DNodeInner, a: ygdata.FNode, b: ygdata.F
     parts_a = schema_filter_child_parts(child_parent, a)
     parts_b = schema_filter_child_parts(child_parent, b)
     if len(parts_a.selections) == 0 or len(parts_b.selections) == 0:
-        return ygdata.FNode(a.name, value_match=a.value_match, children=parts_a.predicates)
+        return ygdata.FNode(a.name, value_match=a.value_match, children=freeze(parts_a.predicates))
     return ygdata.FNode(
         a.name,
         value_match=a.value_match,
-        children=parts_a.predicates + schema_filter_merge_list(child_parent, parts_a.selections + parts_b.selections, spath + [PathElement(schema)]),
+        children=freeze(parts_a.predicates + schema_filter_merge_list(child_parent, parts_a.selections + parts_b.selections, spath + [PathElement(schema)])),
     )
 
 
@@ -247,11 +247,11 @@ def from_xpaths(droot: yschema.DRoot, paths: list[str]) -> ygdata.FNode:
         if len(filt.children) == 0:
             selects_root = True
         else:
-            children.extend(filt.children)
+            children.extend(list(filt.children))
     if selects_root:
-        return ygdata.FNode(None, None, [])
+        return ygdata.FNode()
     merged = schema_filter_merge_list(droot, children, [PathElement(droot)])
-    return ygdata.FNode(None, None, merged)
+    return ygdata.FNode(children=freeze(merged))
 
 
 def sort_schema_fnode_pairs(pairs: list[(yschema.DNode, ygdata.FNode)]) -> list[(yschema.DNode, ygdata.FNode)]:
@@ -277,7 +277,7 @@ def value_match_literal(vm: value) -> str:
     return xpath_literal(ygdata.yang_str(vm))
 
 
-def filter_child_parts(parent: yschema.DNodeInner, children: list[ygdata.FNode]) -> (predicates: list[(yschema.DNode, ygdata.FNode)], selections: list[(yschema.DNode, ygdata.FNode)]):
+def filter_child_parts(parent: yschema.DNodeInner, children: ilist[ygdata.FNode]) -> (predicates: list[(yschema.DNode, ygdata.FNode)], selections: list[(yschema.DNode, ygdata.FNode)]):
     predicates: list[(yschema.DNode, ygdata.FNode)] = []
     selections: list[(yschema.DNode, ygdata.FNode)] = []
     for child in children:
@@ -391,11 +391,11 @@ def _test_from_xpath_simple_selection():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
     actual = from_xpath(root, "/a:foo/a:l2")
-    expected = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
+    expected = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
             ygdata.FNode(ygdata.Id(ns, "l2")),
-        ]),
-    ])
+        ])),
+    ]))
     assert_fnode_equal(actual, expected)
 
 
@@ -403,12 +403,12 @@ def _test_from_xpath_typed_predicate():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
     actual = from_xpath(root, "/a:foo[a:l1='1']/a:l2")
-    expected = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
+    expected = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
             ygdata.FNode(ygdata.Id(ns, "l1"), value_match=u64(1)),
             ygdata.FNode(ygdata.Id(ns, "l2")),
-        ]),
-    ])
+        ])),
+    ]))
     assert_fnode_equal(actual, expected)
 
 
@@ -416,14 +416,14 @@ def _test_from_xpath_list_key_selected_child():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
     actual = from_xpath(root, "/a:foo/a:l[a:name='eth0']/a:v")
-    expected = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
-            ygdata.FNode(ygdata.Id(ns, "l"), children=[
+    expected = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id(ns, "l"), children=ilist([
                 ygdata.FNode(ygdata.Id(ns, "name"), value_match="eth0"),
                 ygdata.FNode(ygdata.Id(ns, "v")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     assert_fnode_equal(actual, expected)
 
 
@@ -431,15 +431,15 @@ def _test_from_xpath_multi_key_list():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
     actual = from_xpath(root, "/a:foo/a:pairs[a:k1='1'][a:k2='2']/a:payload")
-    expected = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
-            ygdata.FNode(ygdata.Id(ns, "pairs"), children=[
+    expected = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id(ns, "pairs"), children=ilist([
                 ygdata.FNode(ygdata.Id(ns, "k1"), value_match="1"),
                 ygdata.FNode(ygdata.Id(ns, "k2"), value_match="2"),
                 ygdata.FNode(ygdata.Id(ns, "payload")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     assert_fnode_equal(actual, expected)
 
 
@@ -447,11 +447,11 @@ def _test_leaflist_value_selector_roundtrip():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
     actual = from_xpath(root, "/a:foo/a:ll[.='2']")
-    expected = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
+    expected = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
             ygdata.FNode(ygdata.Id(ns, "ll"), value_match=u64(2)),
-        ]),
-    ])
+        ])),
+    ]))
     assert_fnode_equal(actual, expected)
     testing.assertEqual(to_xpaths(root, actual).paths, ["/a:foo/a:ll[.='2']"])
 
@@ -460,13 +460,13 @@ def _test_wildcard_predicate():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
     actual = from_xpath(root, "/a:foo/a:l[a:name='eth*']")
-    expected = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
-            ygdata.FNode(ygdata.Id(ns, "l"), children=[
+    expected = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id(ns, "l"), children=ilist([
                 ygdata.FNode(ygdata.Id(ns, "name"), value_match=ygdata.VWildcard("eth*")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     assert_fnode_equal(actual, expected)
     testing.assertEqual(to_xpaths(root, actual).paths, ["/a:foo/a:l[a:name='eth*']"])
 
@@ -487,12 +487,12 @@ def _test_from_xpaths_merges_leaflist_value_selectors():
         "/a:foo/a:ll[.='2']",
         "/a:foo/a:ll[.='3']",
     ])
-    expected = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
+    expected = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
             ygdata.FNode(ygdata.Id(ns, "ll"), value_match=u64(2)),
             ygdata.FNode(ygdata.Id(ns, "ll"), value_match=u64(3)),
-        ]),
-    ])
+        ])),
+    ]))
     assert_fnode_equal(actual, expected)
     testing.assertEqual(to_xpaths(root, actual).paths, [
         "/a:foo/a:ll[.='2']",
@@ -512,24 +512,24 @@ def _test_to_xpaths_roundtrip():
 def _test_to_xpaths_sorts_predicates():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
-    filt = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
-            ygdata.FNode(ygdata.Id(ns, "pairs"), children=[
+    filt = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id(ns, "pairs"), children=ilist([
                 ygdata.FNode(ygdata.Id(ns, "k2"), value_match="2"),
                 ygdata.FNode(ygdata.Id(ns, "k1"), value_match="1"),
                 ygdata.FNode(ygdata.Id(ns, "payload")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     testing.assertEqual(to_xpaths(root, filt).paths, ["/a:foo/a:pairs[a:k1='1'][a:k2='2']/a:payload"])
 
 
 def _test_to_xpaths_accepts_named_fnode():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
-    filt = ygdata.FNode(ygdata.Id(ns, "foo"), children=[
+    filt = ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
         ygdata.FNode(ygdata.Id(ns, "l2")),
-    ])
+    ]))
     testing.assertEqual(to_xpaths(root, filt).paths, ["/a:foo/a:l2"])
 
 
@@ -555,14 +555,14 @@ module acme-ext {
     root = yang.compile([ext, _TEST_SCHEMA_SRC])
     ns = "http://example.com/acme"
     ext_ns = "http://example.com/acme-ext"
-    filt = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
-            ygdata.FNode(ygdata.Id(ns, "l"), children=[
+    filt = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id(ns, "l"), children=ilist([
                 ygdata.FNode(ygdata.Id(ext_ns, "tag"), value_match="t"),
                 ygdata.FNode(ygdata.Id(ns, "v")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = to_xpaths(root, filt)
     testing.assertEqual(res.paths, ["/a:foo/a:l[ae:tag='t']/a:v"])
     testing.assertEqual(res.nsdefs, [("a", ns), ("ae", ext_ns)])
@@ -581,11 +581,11 @@ module acme-other {
 }
 """
     root = yang.compile([ext, _TEST_SCHEMA_SRC])
-    filt = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=[
+    filt = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id("http://example.com/acme", "foo"), children=ilist([
             ygdata.FNode(ygdata.Id("http://example.com/acme-other", "other")),
-        ]),
-    ])
+        ])),
+    ]))
     try:
         to_xpaths(root, filt)
         testing.error("Expected prefix bound to two namespaces to fail")
@@ -677,13 +677,13 @@ def _test_rejects_leaflist_child_predicate():
 def _test_rejects_duplicate_rendered_leaf_predicate():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
-    filt = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
+    filt = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
             ygdata.FNode(ygdata.Id(ns, "l1"), value_match=u64(1)),
             ygdata.FNode(ygdata.Id(ns, "l1"), value_match=u64(2)),
             ygdata.FNode(ygdata.Id(ns, "l2")),
-        ]),
-    ])
+        ])),
+    ]))
     try:
         to_xpaths(root, filt)
         testing.error("Expected duplicate leaf predicates to fail")
@@ -694,11 +694,11 @@ def _test_rejects_duplicate_rendered_leaf_predicate():
 def _test_render_wildcard_value_match():
     root = test_schema_fixture()
     ns = "http://example.com/acme"
-    filt = ygdata.FNode(children=[
-        ygdata.FNode(ygdata.Id(ns, "foo"), children=[
-            ygdata.FNode(ygdata.Id(ns, "l"), children=[
+    filt = ygdata.FNode(children=ilist([
+        ygdata.FNode(ygdata.Id(ns, "foo"), children=ilist([
+            ygdata.FNode(ygdata.Id(ns, "l"), children=ilist([
                 ygdata.FNode(ygdata.Id(ns, "name"), value_match=ygdata.VWildcard("eth*")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     testing.assertEqual(to_xpaths(root, filt).paths, ["/a:foo/a:l[a:name='eth*']"])

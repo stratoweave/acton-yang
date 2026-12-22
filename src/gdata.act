@@ -644,15 +644,15 @@ class Node(value):
         return node_from_json(data, "", {})
 
 
-    def key_str(self, key_names: list[Id]) -> str:
+    def key_str(self, key_names: ilist[Id]) -> str:
         if len(key_names) == 1:
             return key_str_part(self.get_leaf(key_names[0]).val)
         return ",".join([key_str_part(self.get_leaf(kn).val) for kn in key_names])
 
-    def key_values(self, key_names: list[Id]) -> dict[str, value]:
+    def key_values(self, key_names: ilist[Id]) -> dict[str, value]:
         return {kn.name: self.get_leaf(kn).val for kn in key_names}
 
-    def key_children(self, key_names: list[Id]) -> dict[Id, Leaf]:
+    def key_children(self, key_names: ilist[Id]) -> dict[Id, Leaf]:
         return {kn: self.get_leaf(kn) for kn in key_names}
 
     pure def prsrc(self, deterministic=False, indent=0) -> str:
@@ -683,8 +683,8 @@ class Node(value):
         elif isinstance(self, LeafList):
             order_args = ["user_order=True"] if self.user_order else []
             # Only sort if deterministic=True and not user_order
-            entries = self.entries if (self.user_order or not deterministic) else sorted(self.entries)
-            args = [repr_gdata(entries)] + base_args + order_args
+            entries = self.entries if (self.user_order or not deterministic) else freeze(sorted(self.entries))
+            args = [repr(entries)] + base_args + order_args
             return "LeafList({", ".join(args)})"
         elif isinstance(self, Absent):
             sname = "Absent"
@@ -821,7 +821,7 @@ class Node(value):
                         child_dict[fmt_json_name(nm, child.module)] = json_val(v)
                 elif isinstance(child, LeafList):
                     vals = []
-                    for entry in child.entries if (child.user_order or not deterministic) else sorted(child.entries):
+                    for entry in child.entries if (child.user_order or not deterministic) else freeze(sorted(child.entries)):
                         if isinstance(entry, LeafListEntryMerge):
                             vals.append(json_val(entry.val))
                         else:
@@ -862,7 +862,7 @@ class Node(value):
         list's Id for a list entry"""
         raise ValueError("Unsupported node type in to_json: {type(self)}")
 
-    def _to_xml_rec(self, key_names: ?list[Id]=None, skip_nonkeys: bool=False, parent_absent: bool=False, deterministic=False) -> list[xml.Node]:
+    def _to_xml_rec(self, key_names: ?ilist[Id]=None, skip_nonkeys: bool=False, parent_absent: bool=False, deterministic=False) -> list[xml.Node]:
         if isinstance(self, Container) or isinstance(self, Absent) or isinstance(self, Create) or isinstance(self, Delete) or isinstance(self, Replace):
             if deterministic:
                 self_children = {k: self.children[k] for k in sorted(self.children.keys())}
@@ -873,7 +873,7 @@ class Node(value):
                 if skip_nonkeys:
                     iter_children = iter(key_names)
                 else:
-                    iter_children = iter(key_names + [nm for nm in self_children.keys() if nm not in key_names])
+                    iter_children = iter(key_names + freeze([nm for nm in self_children.keys() if nm not in key_names]))
             else:
                 iter_children = self_children.keys()
             for name in iter_children:
@@ -923,7 +923,7 @@ class Node(value):
                     else:
                         children.append(xml.Node(local_name, nsdefs=_nsq(child.ns, v) + replace_op.nsdefs, attributes=replace_op.attrs, text=yang_str(v)))
                 elif isinstance(child, LeafList):
-                    for entry in child.entries if (child.user_order or not deterministic) else sorted(child.entries):
+                    for entry in child.entries if (child.user_order or not deterministic) else freeze(sorted(child.entries)):
                         val = entry.val
                         attrs = entry.op_attrs()
                         if isinstance(val, Present):
@@ -1457,16 +1457,20 @@ extension Node(Eq):
                 return False
             if self.user_order != other.user_order:
                 return False
-            if self.user_order:
-                for i in range(len(self.entries)):
-                    if self.entries[i] != other.entries[i]:
-                        return False
+            if self.entries == other.entries:
                 return True
+            if self.user_order:
+                return False
 
             # System-ordered: compare as multisets to avoid ordering issues
-            for entry in set(self.entries):
-                if self.entries.count(entry) != other.entries.count(entry):
+            counts: dict[LeafListEntry, int] = {}
+            for entry in self.entries:
+                counts[entry] = counts.get_def(entry, 0) + 1
+            for entry in other.entries:
+                count = counts.get_def(entry, 0)
+                if count == 0:
                     return False
+                counts[entry] = count - 1
             return True
 
         if isinstance(self, OList) and isinstance(other, OList):
@@ -1541,17 +1545,17 @@ def _same_node(a: Node, b: Node) -> bool:
 
 
 class ListNode(Node):
-    def entries(self, deterministic: bool=False) -> list[Node]:
+    pure def entries(self, deterministic: bool=False) -> ilist[Node]:
         raise NotImplementedError("ListNode.entries")
     like: (entries: list[Node]) -> ListNode
 
 
 class List(ListNode):
     """A list with keys, ordered by the system"""
-    keys: list[Id] # name of the key leafs
+    keys: ilist[Id] # name of the key leafs
     elements: dict[str, Node] # entries by their key_str
 
-    def __init__(self, keys: list[Id], elements: list[Node]=[], ns: ?str=None, module: ?str=None, txid: ?str=None, by_key: ?dict[str, Node]=None):
+    def __init__(self, keys: ilist[Id], elements: list[Node]=[], ns: ?str=None, module: ?str=None, txid: ?str=None, by_key: ?dict[str, Node]=None):
         self.keys = keys
         self.elements = by_key if by_key is not None else {e.key_str(keys): e for e in elements}
         self.ns = ns
@@ -1585,8 +1589,8 @@ class List(ListNode):
         else:
             raise ValueError("Invalid gdata list elements encoding")
         if isinstance(node_type, str) and node_type == "OList":
-            return OList(keys, elements, ns=ns, module=module, txid=txid)
-        return List(keys, elements, ns=ns, module=module, txid=txid)
+            return OList(freeze(keys), elements, ns=ns, module=module, txid=txid)
+        return List(freeze(keys), elements, ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         result = base_node_json(self, "OList" if isinstance(self, OList) else "List")
@@ -1594,10 +1598,10 @@ class List(ListNode):
         result["@elements"] = [element._to_json(q) for element in self.entries()]
         return result
 
-    def entries(self, deterministic: bool=False) -> list[Node]:
+    pure def entries(self, deterministic: bool=False) -> ilist[Node]:
         if deterministic:
-            return [self.elements[k] for k in sorted(self.elements.keys())]
-        return list(self.elements.values())
+            return freeze([self.elements[k] for k in sorted(self.elements.keys())])
+        return ilist(self.elements.values())
 
     def like(self, entries: list[Node]) -> ListNode:
         return List(self.keys, entries, ns=self.ns, module=self.module)
@@ -1622,19 +1626,19 @@ class List(ListNode):
 
 class OList(List):
     """A list with keys, ordered by the user"""
-    order: list[str] # key_str of the entries, in the order of the list
+    order: ilist[str] # key_str of the entries, in the order of the list
 
-    def __init__(self, keys: list[Id], elements: list[Node]=[], ns: ?str=None, module: ?str=None, txid: ?str=None, by_key_order: ?(dict[str, Node], list[str])=None):
+    def __init__(self, keys: ilist[Id], elements: list[Node]=[], ns: ?str=None, module: ?str=None, txid: ?str=None, by_key_order: ?(dict[str, Node], ilist[str])=None):
         self.keys = keys
         self.elements = by_key_order.0 if by_key_order is not None else {e.key_str(keys): e for e in elements}
-        self.order = by_key_order.1 if by_key_order is not None else list(self.elements.keys())
+        self.order = by_key_order.1 if by_key_order is not None else ilist(self.elements.keys())
         self.ns = ns
         self.module = module
         self.txid = txid
         self.children = {}
 
-    def entries(self, deterministic: bool=False) -> list[Node]:
-        return [self.elements[k] for k in self.order]
+    pure def entries(self, deterministic: bool=False) -> ilist[Node]:
+        return freeze([self.elements[k] for k in self.order])
 
     def like(self, entries: list[Node]) -> ListNode:
         return OList(self.keys, entries, ns=self.ns, module=self.module)
@@ -1642,9 +1646,9 @@ class OList(List):
 
 class KeylessList(ListNode):
     """A list without keys"""
-    elements: list[Node]
+    elements: ilist[Node]
 
-    def __init__(self, elements: list[Node]=[], ns: ?str=None, module: ?str=None, txid: ?str=None):
+    def __init__(self, elements: ilist[Node]=ilist(), ns: ?str=None, module: ?str=None, txid: ?str=None):
         self.elements = elements
         self.ns = ns
         self.module = module
@@ -1665,18 +1669,18 @@ class KeylessList(ListNode):
                     raise ValueError("Invalid gdata list element encoding")
         else:
             raise ValueError("Invalid gdata list elements encoding")
-        return KeylessList(elements, ns=ns, module=module, txid=txid)
+        return KeylessList(freeze(elements), ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         result = base_node_json(self, "KeylessList")
         result["@elements"] = [element._to_json(q) for element in self.elements]
         return result
 
-    def entries(self, deterministic: bool=False) -> list[Node]:
+    pure def entries(self, deterministic: bool=False) -> ilist[Node]:
         return self.elements
 
     def like(self, entries: list[Node]) -> ListNode:
-        return KeylessList(entries, ns=self.ns, module=self.module)
+        return KeylessList(ilist(entries), ns=self.ns, module=self.module)
 
 
 class Container(Node):
@@ -1724,10 +1728,10 @@ class Leaf(Node):
         return result
 
 class LeafList(Node):
-    entries: list[LeafListEntry]
+    entries: ilist[LeafListEntry]
     user_order: bool
 
-    def __init__(self, entries: list[LeafListEntry], user_order=False, ns: ?str=None, module: ?str=None, txid: ?str=None):
+    def __init__(self, entries: ilist[LeafListEntry], user_order=False, ns: ?str=None, module: ?str=None, txid: ?str=None):
         self.ns = ns
         self.module = module
         self.user_order = user_order
@@ -1769,7 +1773,7 @@ class LeafList(Node):
         user_order_data = data.get("@user_order")
         if isinstance(user_order_data, bool):
             user_order = user_order_data
-        return LeafList(entries=entries, user_order=user_order, ns=ns, module=module, txid=txid)
+        return LeafList(freeze(entries), user_order=user_order, ns=ns, module=module, txid=txid)
 
     def _to_json(self, q: str) -> dict[str, ?value]:
         def entry_to_json(entry: LeafListEntry) -> dict[str, ?value]:
@@ -1982,9 +1986,9 @@ class VWildcard(ValueMatch):
 class FNode(value):
     name: ?Id
     value_match: ?value
-    children: list[FNode]
+    children: ilist[FNode]
 
-    pure def __init__(self, name: ?Id=None, value_match: ?value=None, children: list[FNode]=[]):
+    pure def __init__(self, name: ?Id=None, value_match: ?value=None, children: ilist[FNode]=ilist()):
         self.name = name
         self.value_match = value_match
         self.children = children
@@ -2002,7 +2006,7 @@ class FNode(value):
                 parts = parts + [repr_gdata(value_match)]
         if len(child_list) > 0:
             child_strs = [c.prsrc(deterministic, indent+1) for c in child_list]
-            parts = parts + ["[" + ", ".join(child_strs) + "]"]
+            parts = parts + ["ilist([" + ", ".join(child_strs) + "])"]
         return "FNode({", ".join(parts)})"
 
     def _to_filter_xml_rec(self, parent_ns: ?str=None, deterministic=False) -> xml.Node:
@@ -2134,7 +2138,7 @@ def filter_merge(a: FNode, b: FNode) -> FNode:
     a_selection = filter_selection_children(a)
     b_selection = filter_selection_children(b)
     if len(a_selection) == 0 or len(b_selection) == 0:
-        return FNode(a.name, value_match=a.value_match, children=predicates)
+        return FNode(a.name, value_match=a.value_match, children=freeze(predicates))
     children: list[FNode] = [c for c in a_selection]
     for child in b_selection:
         merged = False
@@ -2145,9 +2149,9 @@ def filter_merge(a: FNode, b: FNode) -> FNode:
                 break
         if not merged:
             children.append(child)
-    return FNode(a.name, value_match=a.value_match, children=predicates + children)
+    return FNode(a.name, value_match=a.value_match, children=freeze(predicates + children))
 
-def filter_merge_list(nodes: list[FNode]) -> list[FNode]:
+def filter_merge_list(nodes: Iterable[FNode]) -> list[FNode]:
     """Merge a list of sibling filter nodes by merge identity."""
     merged: list[FNode] = []
     for node in nodes:
@@ -2179,12 +2183,7 @@ extension FNode(Eq):
             return False
         if not value_match_eq(self.value_match, other.value_match):
             return False
-        if len(self.children) != len(other.children):
-            return False
-        for i in range(len(self.children)):
-            if self.children[i] != other.children[i]:
-                return False
-        return True
+        return self.children == other.children
 
 extension FNode(Hashable):
     def hash(self, hasher):
@@ -2307,11 +2306,13 @@ def vals_hash(v: value, hasher):
             raise ValueError("Unsupported value type in hash: {type(v)}")
 
 
-def _list_value_index(vals: list[LeafListEntry], target: LeafListEntry, start: int=0) -> ?int:
+def _list_value_index(vals: ilist[LeafListEntry], target: LeafListEntry) -> ?int:
     """Find the index of a LeafListEntry wrapping the target value"""
-    for i in range(start, len(vals)):
-        if vals_equal(vals[i].val, target.val):
+    i = 0
+    for v in vals:
+        if vals_equal(v.val, target.val):
             return i
+        i += 1
     return None
 
 
@@ -2323,9 +2324,9 @@ class _GdataPath:
     parent: ?_GdataPath
     name: ?Id
     entry: ?Node
-    keys: list[Id]
+    keys: ilist[Id]
 
-    def __init__(self, parent: ?_GdataPath, name: ?Id=None, entry: ?Node=None, keys: list[Id]=[]):
+    def __init__(self, parent: ?_GdataPath, name: ?Id=None, entry: ?Node=None, keys: ilist[Id]=ilist()):
         self.parent = parent
         self.name = name
         self.entry = entry
@@ -2334,7 +2335,7 @@ class _GdataPath:
     def child(self, name: Id) -> _GdataPath:
         return _GdataPath(self, name)
 
-    def list_entry(self, entry: Node, keys: list[Id]) -> _GdataPath:
+    def list_entry(self, entry: Node, keys: ilist[Id]) -> _GdataPath:
         return _GdataPath(self, entry=entry, keys=keys)
 
     def segments(self) -> str:
@@ -2455,7 +2456,7 @@ def _merge_rec(a: Node, b: Node, path: ?_GdataPath) -> Node:
             # Merge leaf-list values by union (preserve a's order, append new from b)
             new_entries = a.entries + b.entries
         else:
-            new_entries = sorted(a.entries + b.entries)
+            new_entries = freeze(sorted(a.entries + b.entries))
 
         return LeafList(new_entries, user_order=a.user_order, ns=a.ns, module=a.module)
 
@@ -2478,7 +2479,7 @@ def _merge_rec(a: Node, b: Node, path: ?_GdataPath) -> Node:
             if k not in a.elements:
                 elements[k] = b_elem
         if isinstance(a, OList) and isinstance(b, OList):
-            order = a.order + [k for k in b.order if k not in a.elements]
+            order = a.order + freeze([k for k in b.order if k not in a.elements])
             return OList(a.keys, ns=a.ns, module=a.module, by_key_order=(elements, order))
         return List(a.keys, ns=a.ns, module=a.module, by_key=elements)
 
@@ -2540,7 +2541,7 @@ def _diff_rec(old: ?Node, new: Node, path: ?_GdataPath) -> ?Node:
 
     # Helper function for diffing list elements (specialized Container nodes)
     # that *must* always include the key leaf children
-    def diff_list_element(old_element: Node, new_element: Node, keys: list[Id], elem_path: ?_GdataPath) -> ?Node:
+    def diff_list_element(old_element: Node, new_element: Node, keys: ilist[Id], elem_path: ?_GdataPath) -> ?Node:
         # Diff of element Container nodes will only contain the actual
         # differences, skipping keys which are equal in both
         entry_diff = _diff_rec(old_element, new_element, elem_path)
@@ -2626,15 +2627,24 @@ def _diff_rec(old: ?Node, new: Node, path: ?_GdataPath) -> ?Node:
                 result[nk] = new_map[nk]
                 order.append(nk)
             j += 1
-        return OList(new_list.keys, ns=new_list.ns, module=new_list.module, by_key_order=(result, order))
+        return OList(new_list.keys, ns=new_list.ns, module=new_list.module, by_key_order=(result, freeze(order)))
 
-    def diff_system_ordered_leaflist_values(old_entries: list[LeafListEntry], new_entries: list[LeafListEntry]) -> list[LeafListEntry]:
-        new_remaining = list(new_entries)
+    def diff_system_ordered_leaflist_values(old_entries: ilist[LeafListEntry], new_entries: ilist[LeafListEntry]) -> list[LeafListEntry]:
+        # Only what lies between the equal entries at both ends can differ
+        start = 0
+        old_end = len(old_entries)
+        new_end = len(new_entries)
+        while start < old_end and start < new_end and vals_equal(old_entries[start].val, new_entries[start].val):
+            start += 1
+        while start < old_end and start < new_end and vals_equal(old_entries[old_end - 1].val, new_entries[new_end - 1].val):
+            old_end -= 1
+            new_end -= 1
+        new_remaining = new_entries[start:new_end]
         removed = []
-        for v in old_entries:
+        for v in old_entries[start:old_end]:
             idx = _list_value_index(new_remaining, v)
             if idx is not None:
-                del new_remaining[idx]
+                new_remaining = new_remaining[:idx] + new_remaining[idx + 1:]
             else:
                 removed.append(v)
 
@@ -2645,7 +2655,7 @@ def _diff_rec(old: ?Node, new: Node, path: ?_GdataPath) -> ?Node:
             result.append(LeafListEntryMerge(v.val))
         return result
 
-    def diff_user_ordered_leaflist_values(old_entries: list[LeafListEntry], new_entries: list[LeafListEntry]) -> list[LeafListEntry]:
+    def diff_user_ordered_leaflist_values(old_entries: ilist[LeafListEntry], new_entries: ilist[LeafListEntry]) -> list[LeafListEntry]:
         i = 0
         j = 0
         result: list[LeafListEntry] = []
@@ -2658,8 +2668,8 @@ def _diff_rec(old: ?Node, new: Node, path: ?_GdataPath) -> ?Node:
                 i += 1
                 j += 1
             else:
-                ov_in_new = _list_value_index(new_entries, ov, j) is not None
-                nv_in_old = _list_value_index(old_entries, nv, i) is not None
+                ov_in_new = _list_value_index(new_entries[j:], ov) is not None
+                nv_in_old = _list_value_index(old_entries[i:], nv) is not None
 
                 if not ov_in_new:
                     result.append(LeafListEntryRemove(ov.val))
@@ -2727,7 +2737,7 @@ def _diff_rec(old: ?Node, new: Node, path: ?_GdataPath) -> ?Node:
         if len(new_entries) == 0:
             return None
 
-        return LeafList(new_entries, user_order=new.user_order, ns=new.ns, module=new.module)
+        return LeafList(freeze(new_entries), user_order=new.user_order, ns=new.ns, module=new.module)
 
     elif isinstance(old, Absent) and isinstance(new, Absent):
         diff_children = diff_keyed_children(old.children, new.children)
@@ -2780,7 +2790,7 @@ def _match_value(vm: value, v: value) -> bool:
     return vals_equal(v, vm)
 
 
-def _group_filter_children(children: list[FNode]) -> dict[Id, list[FNode]]:
+def _group_filter_children(children: ilist[FNode]) -> dict[Id, list[FNode]]:
     """Group filter children by name for per-child evaluation."""
     groups: dict[Id, list[FNode]] = {}
     for child in children:
@@ -2846,10 +2856,10 @@ def _filter_leaflist(data: LeafList, flist: list[FNode]) -> (node: ?Node, select
                 break
     if len(new_entries) == 0:
         return (node=None, select=False)
-    return (node=LeafList(new_entries, user_order=data.user_order, ns=data.ns, module=data.module), select=True)
+    return (node=LeafList(freeze(new_entries), user_order=data.user_order, ns=data.ns, module=data.module), select=True)
 
 
-def _filter_list_element(elem: Node, fnode: FNode, keys: list[Id]) -> ?Node:
+def _filter_list_element(elem: Node, fnode: FNode, keys: ilist[Id]) -> ?Node:
     """Filter a single list element against a list element predicate."""
     if not (isinstance(elem, Container) or isinstance(elem, Absent)):
         return None
@@ -2887,7 +2897,7 @@ def _filter_list_element(elem: Node, fnode: FNode, keys: list[Id]) -> ?Node:
     return _filter_container_result(elem, selected_children)
 
 
-def _filter_list_entry(elem: Node, flist: list[FNode], keys: list[Id]) -> ?Node:
+def _filter_list_entry(elem: Node, flist: list[FNode], keys: ilist[Id]) -> ?Node:
     """Filter a list element against the first list element predicate it matches."""
     for f in flist:
         res = _filter_list_element(elem, f, keys)
@@ -2896,7 +2906,7 @@ def _filter_list_entry(elem: Node, flist: list[FNode], keys: list[Id]) -> ?Node:
     return None
 
 
-def filter_exact_list_key(filt: FNode, keys: list[Id]) -> ?str:
+def filter_exact_list_key(filt: FNode, keys: ilist[Id]) -> ?str:
     """The key_str of the only list entry that filt can match, or None if
     filt does not match every key leaf to a plain value"""
     leaves: dict[Id, Node] = {}
@@ -2915,7 +2925,7 @@ def filter_exact_list_key(filt: FNode, keys: list[Id]) -> ?str:
     return Container(leaves).key_str(keys)
 
 
-def _list_filters_by_key(flist: list[FNode], keys: list[Id]) -> ?dict[str, list[FNode]]:
+def _list_filters_by_key(flist: list[FNode], keys: ilist[Id]) -> ?dict[str, list[FNode]]:
     """flist grouped by the key_str of the only entry each filter can match,
     or None if any filter can match more than one entry"""
     by_key: dict[str, list[FNode]] = {}
@@ -2960,21 +2970,21 @@ def _filter_list(data: Node, flist: list[FNode]) -> (node: ?Node, select: bool):
         if len(new_elements) == 0:
             return (node=None, select=False)
         if isinstance(data, OList):
-            return (node=OList(data.keys, ns=data.ns, module=data.module, by_key_order=(new_elements, [k for k in data.order if k in new_elements])), select=True)
+            return (node=OList(data.keys, ns=data.ns, module=data.module, by_key_order=(new_elements, freeze([k for k in data.order if k in new_elements]))), select=True)
         return (node=List(data.keys, ns=data.ns, module=data.module, by_key=new_elements), select=True)
     if isinstance(data, KeylessList):
         new_elements: list[Node] = []
         for elem in data.elements:
-            res = _filter_list_entry(elem, flist, [])
+            res = _filter_list_entry(elem, flist, ilist())
             if res is not None:
                 new_elements.append(res)
         if len(new_elements) == 0:
             return (node=None, select=False)
-        return (node=KeylessList(new_elements, ns=data.ns, module=data.module), select=True)
+        return (node=KeylessList(freeze(new_elements), ns=data.ns, module=data.module), select=True)
     raise ValueError("Unsupported list node type in filter: {type(data)}")
 
 
-def _filter_container_children(data: Node, fchildren: list[FNode]) -> ?Node:
+def _filter_container_children(data: Node, fchildren: ilist[FNode]) -> ?Node:
     """Filter container children and select requested subtrees."""
     if len(fchildren) == 0:
         return data
@@ -3084,10 +3094,10 @@ def _prune_leaflist(data: LeafList, flist: list[FNode]) -> (node: ?Node, matched
         return (node=data, matched=False, select=False)
     if len(new_entries) == 0:
         return (node=None, matched=True, select=True)
-    return (node=LeafList(new_entries, user_order=data.user_order, ns=data.ns, module=data.module), matched=True, select=True)
+    return (node=LeafList(freeze(new_entries), user_order=data.user_order, ns=data.ns, module=data.module), matched=True, select=True)
 
 
-def _prune_list_element(elem: Node, fnode: FNode, keys: list[Id]) -> (node: ?Node, matched: bool, select: bool):
+def _prune_list_element(elem: Node, fnode: FNode, keys: ilist[Id]) -> (node: ?Node, matched: bool, select: bool):
     """Prune a single list element against a list element predicate."""
     if not (isinstance(elem, Container) or isinstance(elem, Absent)):
         return (node=elem, matched=False, select=False)
@@ -3131,7 +3141,7 @@ def _prune_list_element(elem: Node, fnode: FNode, keys: list[Id]) -> (node: ?Nod
     return (node=_filter_container_result(elem, pruned_children), matched=True, select=True)
 
 
-def _prune_list_entry(elem: Node, flist: list[FNode], keys: list[Id]) -> ?(node: ?Node, matched: bool, select: bool):
+def _prune_list_entry(elem: Node, flist: list[FNode], keys: ilist[Id]) -> ?(node: ?Node, matched: bool, select: bool):
     """Prune a list element by the first list element predicate it matches,
     or give None if it matches none."""
     for f in flist:
@@ -3189,13 +3199,13 @@ def _prune_list(data: Node, flist: list[FNode]) -> (node: ?Node, matched: bool, 
         if isinstance(data, OList):
             order = data.order
             if len(new_elements) < len(data.elements):
-                order = [k for k in order if k in new_elements]
+                order = freeze([k for k in order if k in new_elements])
             return (node=OList(data.keys, ns=data.ns, module=data.module, by_key_order=(new_elements, order)), matched=True, select=True)
         return (node=List(data.keys, ns=data.ns, module=data.module, by_key=new_elements), matched=True, select=True)
     if isinstance(data, KeylessList):
         new_elements: list[Node] = []
         for elem in data.elements:
-            res = _prune_list_entry(elem, flist, [])
+            res = _prune_list_entry(elem, flist, ilist())
             if res is not None:
                 matched_any = True
                 res_node = res.node
@@ -3207,11 +3217,11 @@ def _prune_list(data: Node, flist: list[FNode]) -> (node: ?Node, matched: bool, 
             return (node=data, matched=False, select=False)
         if len(new_elements) == 0:
             return (node=None, matched=True, select=True)
-        return (node=KeylessList(new_elements, ns=data.ns, module=data.module), matched=True, select=True)
+        return (node=KeylessList(freeze(new_elements), ns=data.ns, module=data.module), matched=True, select=True)
     raise ValueError("Unsupported list node type in prune: {type(data)}")
 
 
-def _prune_container_children(data: Node, fchildren: list[FNode]) -> (node: ?Node, matched: bool, select: bool):
+def _prune_container_children(data: Node, fchildren: ilist[FNode]) -> (node: ?Node, matched: bool, select: bool):
     """Prune container children according to filter predicates."""
     if len(fchildren) == 0:
         return (node=None, matched=True, select=True)
@@ -3316,7 +3326,7 @@ def _patch_rec(old: ?Node, p: ?Node, path: ?_GdataPath) -> ?Node:
         if isinstance(p, KeylessList):
             return p
         if isinstance(p, LeafList):
-            return _patch_rec(LeafList([], user_order=p.user_order, ns=p.ns, module=p.module), p, path)
+            return _patch_rec(LeafList(ilist([]), user_order=p.user_order, ns=p.ns, module=p.module), p, path)
         if isinstance(p, Leaf):
             return p
         raise ValueError("Unhandled node type in patch at {_format_gdata_path(path)}: {type(p)}")
@@ -3437,10 +3447,8 @@ def _patch_rec(old: ?Node, p: ?Node, path: ?_GdataPath) -> ?Node:
             order = old.order
             if len(elements) < len(old.elements) + len(new_keys):
                 gone = set([k for k in p.order if k not in elements])
-                order = [k for k in order if k not in gone]
-            if len(new_keys) > 0:
-                order = order + new_keys
-            return OList(old.keys, ns=old.ns, module=old.module, by_key_order=(elements, order))
+                order = freeze([k for k in order if k not in gone])
+            return OList(old.keys, ns=old.ns, module=old.module, by_key_order=(elements, order + freeze(new_keys)))
         return List(old.keys, ns=old.ns, module=old.module, by_key=elements)
 
     elif isinstance(old, KeylessList) and isinstance(p, KeylessList):
@@ -3456,7 +3464,7 @@ def _patch_rec(old: ?Node, p: ?Node, path: ?_GdataPath) -> ?Node:
         if old.user_order != p.user_order:
             raise ValueError("Leaf-list ordering differs in patch at {_format_gdata_path(path)}")
 
-        new_entries = old.entries.copy()
+        new_entries = old.entries
 
         for entry in p.entries:
             val = entry.val
@@ -3464,27 +3472,27 @@ def _patch_rec(old: ?Node, p: ?Node, path: ?_GdataPath) -> ?Node:
             if isinstance(entry, LeafListEntryMerge):
                 # merge/add by default
                 if idx is None:
-                    new_entries.append(LeafListEntryMerge(val))
+                    new_entries += freeze([LeafListEntryMerge(val)])
             elif isinstance(entry, LeafListEntryCreate) or isinstance(entry, LeafListEntryReplace):
                 exists = idx is not None
                 if isinstance(entry, LeafListEntryCreate):
                     if exists:
                         # TODO: structured error (error-tag, ...)
                         raise ValueError("data-exists: leaf-list entry already exists at {_format_gdata_path(path)}: {repr_gdata(val)}")
-                    new_entries.append(LeafListEntryMerge(val))
+                    new_entries += freeze([LeafListEntryMerge(val)])
                 else:
                     if old.user_order:
                         # replace moves existing entries to the end (in patch order)
                         if idx is not None:
-                            del new_entries[idx]
-                        new_entries.append(LeafListEntryMerge(val))
+                            new_entries = new_entries[:idx] + new_entries[idx + 1:]
+                        new_entries += freeze([LeafListEntryMerge(val)])
                     else:
                         # replace behaves like merge for system-ordered leaf-lists
                         if not exists:
-                            new_entries.append(LeafListEntryMerge(val))
+                            new_entries += freeze([LeafListEntryMerge(val)])
             elif isinstance(entry, LeafListEntryRemove) or isinstance(entry, LeafListEntryDelete):
                 if idx is not None:
-                    del new_entries[idx]
+                    new_entries = new_entries[:idx] + new_entries[idx + 1:]
                 elif isinstance(entry, LeafListEntryDelete):
                     # TODO: structured error (error-tag, ...)
                     raise ValueError("data-missing: leaf-list entry does not exist at {_format_gdata_path(path)}: {repr_gdata(val)}")
@@ -3619,12 +3627,12 @@ def root_names(root: ?FNode) -> list[Id]:
 def check_rooted(filt: ?FNode, names: list[Id]) -> None:
     """A filter served to a rooted destination must lead down to the root's
     node, or end above it and so select all below."""
-    branches: list[FNode] = []
+    branches: ilist[FNode] = ilist()
     if filt is not None:
         if filt.name is None:
             branches = filt.children
         else:
-            branches = [filt]
+            branches = freeze([filt])
     for name in names:
         sel = [b for b in branches if b.value_match is None]
         if len(sel) == 0:
@@ -3966,15 +3974,15 @@ def _test_optional_leaflist_getters_keep_values():
     identityrefs = Id("", "identityrefs")
     bitss = Id("", "bitss")
     data = Container({
-        ints: LeafList([LeafListEntryMerge(1)]),
-        u64s: LeafList([LeafListEntryMerge(u64(1))]),
-        strs: LeafList([LeafListEntryMerge("one")]),
-        bytess: LeafList([LeafListEntryMerge(b"one")]),
-        decimals: LeafList([LeafListEntryMerge(Decimal(1, 0))]),
-        bools: LeafList([LeafListEntryMerge(True)]),
-        values: LeafList([LeafListEntryMerge("one")]),
-        identityrefs: LeafList([LeafListEntryMerge(Identityref("one", "urn:test", "test", "test"))]),
-        bitss: LeafList([LeafListEntryMerge(["one"])]),
+        ints: LeafList(ilist([LeafListEntryMerge(1)])),
+        u64s: LeafList(ilist([LeafListEntryMerge(u64(1))])),
+        strs: LeafList(ilist([LeafListEntryMerge("one")])),
+        bytess: LeafList(ilist([LeafListEntryMerge(b"one")])),
+        decimals: LeafList(ilist([LeafListEntryMerge(Decimal(1, 0))])),
+        bools: LeafList(ilist([LeafListEntryMerge(True)])),
+        values: LeafList(ilist([LeafListEntryMerge("one")])),
+        identityrefs: LeafList(ilist([LeafListEntryMerge(Identityref("one", "urn:test", "test", "test"))])),
+        bitss: LeafList(ilist([LeafListEntryMerge(["one"])])),
     })
 
     testing.assertEqual(len(data.get_opt_ints(ints)), 1)
@@ -3997,16 +4005,16 @@ def _test_format_gdata_path():
     address = Container({ip: Leaf("10.0.0.1"), prefix: Leaf(u64(24))})
     path = _GdataPath(None, Id("", "config"))
     path = _GdataPath(path, Id("", "interfaces"))
-    path = _GdataPath(path, entry=interface, keys=[name, vlan])
+    path = _GdataPath(path, entry=interface, keys=ilist([name, vlan]))
     path = _GdataPath(path, Id("", "ipv4"))
-    path = _GdataPath(path, entry=address, keys=[ip, prefix])
+    path = _GdataPath(path, entry=address, keys=ilist([ip, prefix]))
     testing.assertEqual("/config/interfaces[name='eth0',vlan=100]/ipv4[ip='10.0.0.1',prefix=24]", _format_gdata_path(path))
 
 
 def _test_merge1():
     y1 = Container({
         Id(NS_acme, "a"): Leaf(u64(1)),
-        Id(NS_acme, "l1"): List([Id(NS_acme, "name")], [
+        Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name")]), [
             Container({
                 Id(NS_acme, "name"): Leaf("k1"),
                 Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -4022,14 +4030,14 @@ def _test_merge1():
     y2 = Container({
         Id(NS_acme, "b"): Leaf(u64(2)),
         Id(NS_acme, "c"): Leaf(u64(3)),
-        Id(NS_acme, "l1"): List([Id(NS_acme, "name")], [
+        Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name")]), [
             Container({
                 Id(NS_acme, "name"): Leaf("k2"),
                 Id(NS_acme, "n1"): Leaf(u64(1)),
                 Id(NS_acme, "n3"): Leaf(u64(3))
             }),
         ]),
-        Id(NS_acme, "d"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])
+        Id(NS_acme, "d"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]))
     }, ns="http://example.com/acme", module="acme")
 
     res = merge(y1, y2)
@@ -4038,7 +4046,7 @@ def _test_merge1():
         Id(NS_acme, "a"): Leaf(u64(1)),
         Id(NS_acme, "b"): Leaf(u64(2)),
         Id(NS_acme, "c"): Leaf(u64(3)),
-        Id(NS_acme, "l1"): List([Id(NS_acme, "name")], [
+        Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name")]), [
             Container({
                 Id(NS_acme, "name"): Leaf("k1"),
                 Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -4054,13 +4062,13 @@ def _test_merge1():
                 Id(NS_acme, "n4"): Leaf(u64(4)),
             }),
         ]),
-        Id(NS_acme, "d"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])
+        Id(NS_acme, "d"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]))
     }, ns="http://example.com/acme", module="acme")
 
     testing.assertEqual(res.prsrc(deterministic=True), exp.prsrc(deterministic=True))
 
 def _test_merge_list1():
-    y1 = OList([Id(NS_acme, "name")], [
+    y1 = OList(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("first"),
             Id(NS_acme, "n1"): Leaf(u64(1))
@@ -4083,7 +4091,7 @@ def _test_merge_list1():
         }),
     ], ns="http://example.com/acme", module="acme")
 
-    y2 = OList([Id(NS_acme, "name")], [
+    y2 = OList(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("breaker")
         }),
@@ -4104,7 +4112,7 @@ def _test_merge_list1():
         })
     ], ns="http://example.com/acme", module="acme")
 
-    exp = OList([Id(NS_acme, "name")], [
+    exp = OList(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("first"),
             Id(NS_acme, "n1"): Leaf(u64(1))
@@ -4229,7 +4237,7 @@ def _test_eq_leaf_wrappers_in_container():
     testing.assertNotEqual(r1, r2)
 
 def _test_eq_list():
-    l1 = List([Id("", "name")], [
+    l1 = List(ilist([Id("", "name")]), [
         Container({
             Id("", "name"): Leaf("a"),
             Id("", "x"): Leaf(u64(1))
@@ -4239,7 +4247,7 @@ def _test_eq_list():
             Id("", "x"): Leaf(u64(2))
         })
     ])
-    l2 = List([Id("", "name")], [
+    l2 = List(ilist([Id("", "name")]), [
         Container({
             Id("", "name"): Leaf("b"),
             Id("", "x"): Leaf(u64(2))
@@ -4253,7 +4261,7 @@ def _test_eq_list():
     testing.assertEqual(l1, l2)
 
 def _test_eq_list_user_order():
-    l1 = OList([Id("", "x")], [
+    l1 = OList(ilist([Id("", "x")]), [
         Container({
             Id("", "x"): Leaf(u64(1))
         }),
@@ -4261,7 +4269,7 @@ def _test_eq_list_user_order():
             Id("", "x"): Leaf(u64(2))
         })
     ])
-    l2 = OList([Id("", "x")], [
+    l2 = OList(ilist([Id("", "x")]), [
         Container({
             Id("", "x"): Leaf(u64(2))
         }),
@@ -4276,10 +4284,10 @@ def _test_eq_list_user_order():
 def _test_keyless_list_diff_patch():
     def entry(v: int):
         return Container({Id("", "x"): Leaf(v)})
-    old = Container({Id("", "kl"): KeylessList([entry(1), entry(2)])})
-    new = Container({Id("", "kl"): KeylessList([entry(2), entry(3)])})
+    old = Container({Id("", "kl"): KeylessList(ilist([entry(1), entry(2)]))})
+    new = Container({Id("", "kl"): KeylessList(ilist([entry(2), entry(3)]))})
     testing.assertNone(diff(old, old))
-    reordered = Container({Id("", "kl"): KeylessList([entry(2), entry(1)])})
+    reordered = Container({Id("", "kl"): KeylessList(ilist([entry(2), entry(1)]))})
     testing.assertNotEqual(old.prsrc(deterministic=True), reordered.prsrc(deterministic=True))
     testing.assertEqual(diff(old, reordered), reordered)
     d = diff(old, new)
@@ -4287,14 +4295,14 @@ def _test_keyless_list_diff_patch():
     testing.assertEqual(Node.from_json_str(new.to_json_str()), new)
 
 def _test_vals_list_sorted():
-    l1 = LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])
-    l2 = LeafList([LeafListEntryMerge("c"), LeafListEntryMerge("b"), LeafListEntryMerge("a")])
+    l1 = LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]))
+    l2 = LeafList(ilist([LeafListEntryMerge("c"), LeafListEntryMerge("b"), LeafListEntryMerge("a")]))
     testing.assertEqual(l1.prsrc(deterministic=True), l1.prsrc(deterministic=True))
     testing.assertEqual(l1.prsrc(deterministic=True), l2.prsrc(deterministic=True))
 
 def _test_eq_leaf_list_user_order():
-    l1 = LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")], user_order=True)
-    l2 = LeafList([LeafListEntryMerge("c"), LeafListEntryMerge("b"), LeafListEntryMerge("a")], user_order=True)
+    l1 = LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]), user_order=True)
+    l2 = LeafList(ilist([LeafListEntryMerge("c"), LeafListEntryMerge("b"), LeafListEntryMerge("a")]), user_order=True)
     testing.assertEqual(l1, l1)
     testing.assertNotEqual(l1, l2)
 
@@ -4411,7 +4419,7 @@ def _test_diff_node_removal():
 def _test_diff_list_removal():
     """The entire list (all entries) is removed."""
     old = Container({
-        Id(NS_acme, "l"): List([Id(NS_acme, "name")], [
+        Id(NS_acme, "l"): List(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("k1"),
             Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -4431,7 +4439,7 @@ def _test_diff_list_removal():
     # Entire list is removed
     exp = Container({
         Id(NS_acme, "l"): Absent({
-            Id(NS_acme, "l"): List([Id(NS_acme, "name")], [
+            Id(NS_acme, "l"): List(ilist([Id(NS_acme, "name")]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("k1"),
                     Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -4453,7 +4461,7 @@ def _test_diff_elem_removal():
     """A list element k1 is removed from old to new. We expect an Absent("k1")
     node in the diff at the place where k1 was.
     """
-    old = List([Id(NS_acme, "name")], [
+    old = List(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("k1"),
             Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -4465,7 +4473,7 @@ def _test_diff_elem_removal():
         }),
     ], ns="http://example.com/acme", module="acme")
 
-    new = List([Id(NS_acme, "name")], [
+    new = List(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("k4"),
             Id(NS_acme, "n4"): Leaf(u64(4)),
@@ -4475,7 +4483,7 @@ def _test_diff_elem_removal():
     d = diff(old, new)
 
     # k1 is removed
-    exp = List([Id(NS_acme, "name")], [
+    exp = List(ilist([Id(NS_acme, "name")]), [
         Absent({
             Id(NS_acme, "name"): Leaf("k1")
         })
@@ -4509,20 +4517,36 @@ def _test_diff_leaflist():
     added.
     """
     old = Container({
-        Id(NS_acme, "l"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]))
     }, ns="http://example.com/acme", module="acme")
 
     new = Container({
-        Id(NS_acme, "l"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("x"), LeafListEntryMerge("c"), LeafListEntryMerge("d")]) # "b" changed to "x" and "d" added
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("x"), LeafListEntryMerge("c"), LeafListEntryMerge("d")])) # "b" changed to "x" and "d" added
     }, ns="http://example.com/acme", module="acme")
 
     d = diff(old, new)
 
     exp = Container({
-        Id(NS_acme, "l"): LeafList([LeafListEntryRemove("b"), LeafListEntryMerge("x"), LeafListEntryMerge("d")])
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryRemove("b"), LeafListEntryMerge("x"), LeafListEntryMerge("d")]))
     }, ns="http://example.com/acme", module="acme")
 
     testing.assertEqual(d, exp)
+
+def _test_diff_leaflist_moved_entries():
+    """Entries of a leaf-list ordered by the system that only change places
+    are not in the diff, and an entry is matched once per occurrence."""
+    def leaflist(vals: list[str]) -> Container:
+        return Container({Id(NS_acme, "l"): LeafList(freeze([LeafListEntryMerge(v) for v in vals]))})
+
+    testing.assertNone(diff(leaflist(["a", "b", "c", "d"]), leaflist(["a", "c", "b", "d"])))
+    d = diff(leaflist(["k", "a", "b", "c", "b", "z"]), leaflist(["k", "c", "b", "x", "b", "z"]))
+    testing.assertEqual(d, Container({
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryRemove("a"), LeafListEntryMerge("x")]))
+    }))
+    d = diff(leaflist(["a", "b", "a", "a"]), leaflist(["a", "a", "c"]))
+    testing.assertEqual(d, Container({
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryRemove("b"), LeafListEntryRemove("a"), LeafListEntryMerge("c")]))
+    }))
 
 def _test_diff_complex_ordering():
     """A more complex scenario where the old container has nodes [a, b, c] and
@@ -4556,18 +4580,18 @@ def _test_diff_complex_ordering():
 def _test_diff_union_type():
     old = Container({
         Id("", "l"): Leaf(u64(42)),
-        Id("", "ll"): LeafList([LeafListEntryMerge(u64(42))])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge(u64(42))]))
     })
 
     new = Container({
         Id("", "l"): Leaf("forty-two"),
-        Id("", "ll"): LeafList([LeafListEntryMerge("forty-two")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("forty-two")]))
     })
 
     d = diff(old, new)
     exp = Container({
         Id("", "l"): Leaf("forty-two"),
-        Id("", "ll"): LeafList([LeafListEntryRemove(u64(42)), LeafListEntryMerge("forty-two")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryRemove(u64(42)), LeafListEntryMerge("forty-two")]))
     })
     testing.assertEqual(d, exp)
 
@@ -4598,7 +4622,7 @@ def _test_patch_no_change():
 def _test_patch_none_old():
     p = Container({
         Id(NS_acme, "a"): Leaf(u64(1)),
-        Id(NS_acme, "l"): List([Id(NS_acme, "k")], [
+        Id(NS_acme, "l"): List(ilist([Id(NS_acme, "k")]), [
             Container({
                 Id(NS_acme, "k"): Leaf("x"),
                 Id(NS_acme, "v"): Leaf(u64(7)),
@@ -4649,7 +4673,7 @@ def _test_patch_node_removal():
     testing.assertEqual(res, exp)
 
 def _test_patch_elem_removal():
-    old = List([Id(NS_acme, "name")], [
+    old = List(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("k1"),
             Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -4663,14 +4687,14 @@ def _test_patch_elem_removal():
 
     # Suppose we remove 'k1'
     # patch would be:
-    p = List([Id(NS_acme, "name")], [
+    p = List(ilist([Id(NS_acme, "name")]), [
         Absent({
             Id(NS_acme, "name"): Leaf("k1")
         })
     ], ns="http://example.com/acme", module="acme")
 
     res = patch(old, p)
-    exp = List([Id(NS_acme, "name")], [
+    exp = List(ilist([Id(NS_acme, "name")]), [
         Container({
             Id(NS_acme, "name"): Leaf("k4"),
             Id(NS_acme, "n4"): Leaf(u64(4)),
@@ -4783,45 +4807,45 @@ def _test_patch_complex_ordering():
 
 def _test_patch_leaflist():
     old = Container({
-        Id(NS_acme, "l"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]))
     }, ns="http://example.com/acme", module="acme")
 
     # new: l = [a, x, c, d]
     # diff would remove "b" and add "x" and "d"
     p = Container({
-        Id(NS_acme, "l"): LeafList([LeafListEntryRemove("b"), LeafListEntryMerge("x"), LeafListEntryMerge("d")])
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryRemove("b"), LeafListEntryMerge("x"), LeafListEntryMerge("d")]))
     }, ns="http://example.com/acme", module="acme")
 
     res = patch(old, p)
     exp = Container({
-        Id(NS_acme, "l"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("c"), LeafListEntryMerge("x"), LeafListEntryMerge("d")])
+        Id(NS_acme, "l"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("c"), LeafListEntryMerge("x"), LeafListEntryMerge("d")]))
     }, ns="http://example.com/acme", module="acme")
 
     testing.assertEqual(res, exp)
 
 def _test_patch_leaflist_create_missing():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryCreate("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryCreate("b")]))
     })
 
     res = patch(old, p)
     exp = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b")]))
     })
 
     testing.assertEqual(res, exp)
 
 def _test_patch_leaflist_create_existing_error():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryCreate("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryCreate("a")]))
     })
 
     try:
@@ -4832,91 +4856,91 @@ def _test_patch_leaflist_create_existing_error():
 
 def _test_patch_leaflist_merge_missing():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("b")]))
     })
 
     res = patch(old, p)
     exp = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b")]))
     })
 
     testing.assertEqual(res, exp)
 
 def _test_patch_leaflist_replace_missing():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryReplace("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryReplace("b")]))
     })
 
     res = patch(old, p)
     exp = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b")]))
     })
 
     testing.assertEqual(res, exp)
 
 def _test_patch_leaflist_merge_no_move_user_order():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")], user_order=True)
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]), user_order=True)
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("b")], user_order=True)
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("b")]), user_order=True)
     })
 
     res = patch(old, p)
     exp = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")], user_order=True)
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]), user_order=True)
     })
 
     testing.assertEqual(res, exp)
 
 def _test_patch_leaflist_replace_moves_user_order():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")], user_order=True)
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]), user_order=True)
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryReplace("b")], user_order=True)
+        Id("", "ll"): LeafList(ilist([LeafListEntryReplace("b")]), user_order=True)
     })
 
     res = patch(old, p)
     exp = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("c"), LeafListEntryMerge("b")], user_order=True)
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("c"), LeafListEntryMerge("b")]), user_order=True)
     })
 
     testing.assertEqual(res, exp)
 
 def _test_patch_leaflist_delete_existing():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b")]))
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryDelete("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryDelete("b")]))
     })
 
     res = patch(old, p)
     exp = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     testing.assertEqual(res, exp)
 
 def _test_patch_leaflist_delete_missing_error():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryDelete("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryDelete("b")]))
     })
 
     try:
@@ -4927,16 +4951,16 @@ def _test_patch_leaflist_delete_missing_error():
 
 def _test_patch_leaflist_remove_missing_idempotent():
     old = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     p = Container({
-        Id("", "ll"): LeafList([LeafListEntryRemove("b")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryRemove("b")]))
     })
 
     res = patch(old, p)
     exp = Container({
-        Id("", "ll"): LeafList([LeafListEntryMerge("a")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("a")]))
     })
 
     testing.assertEqual(res, exp)
@@ -4944,18 +4968,18 @@ def _test_patch_leaflist_remove_missing_idempotent():
 def _test_patch_union_type():
     old = Container({
         Id("", "l"): Leaf(u64(42)),
-        Id("", "ll"): LeafList([LeafListEntryMerge(u64(42))])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge(u64(42))]))
     })
 
     p = Container({
         Id("", "l"): Leaf("forty-two"),
-        Id("", "ll"): LeafList([LeafListEntryMerge("forty-two")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge("forty-two")]))
     })
 
     res = patch(old, p)
     exp = Container({
         Id("", "l"): Leaf("forty-two"),
-        Id("", "ll"): LeafList([LeafListEntryMerge(u64(42)), LeafListEntryMerge("forty-two")])
+        Id("", "ll"): LeafList(ilist([LeafListEntryMerge(u64(42)), LeafListEntryMerge("forty-two")]))
     })
     testing.assertEqual(res, exp)
 
@@ -5137,7 +5161,7 @@ def _test_patch_delete_container_missing_error():
         testing.assertIn("data-missing", e.error_message)
 
 def _test_patch_list_elem_create_replace():
-    old = List([Id("", "k")], [
+    old = List(ilist([Id("", "k")]), [
         Container({
             Id("", "k"): Leaf("a"),
             Id("", "v"): Leaf("old"),
@@ -5145,7 +5169,7 @@ def _test_patch_list_elem_create_replace():
         })
     ])
 
-    p = List([Id("", "k")], [
+    p = List(ilist([Id("", "k")]), [
         Replace({
             Id("", "k"): Leaf("a"),
             Id("", "v"): Leaf("rep")
@@ -5157,7 +5181,7 @@ def _test_patch_list_elem_create_replace():
     ])
 
     res = patch(old, p)
-    exp = List([Id("", "k")], [
+    exp = List(ilist([Id("", "k")]), [
         Container({
             Id("", "k"): Leaf("a"),
             Id("", "v"): Leaf("rep")
@@ -5171,14 +5195,14 @@ def _test_patch_list_elem_create_replace():
     testing.assertEqual(res, exp)
 
 def _test_patch_list_elem_create_existing_error():
-    old = List([Id("", "k")], [
+    old = List(ilist([Id("", "k")]), [
         Container({
             Id("", "k"): Leaf("a"),
             Id("", "v"): Leaf("old")
         })
     ])
 
-    p = List([Id("", "k")], [
+    p = List(ilist([Id("", "k")]), [
         Create({
             Id("", "k"): Leaf("a"),
             Id("", "v"): Leaf("new")
@@ -5192,14 +5216,14 @@ def _test_patch_list_elem_create_existing_error():
         testing.assertIn("data-exists", e.error_message)
 
 def _test_patch_list_elem_delete_missing_error():
-    old = List([Id("", "k")], [
+    old = List(ilist([Id("", "k")]), [
         Container({
             Id("", "k"): Leaf("a"),
             Id("", "v"): Leaf("old")
         })
     ])
 
-    p = List([Id("", "k")], [
+    p = List(ilist([Id("", "k")]), [
         Delete({
             Id("", "k"): Leaf("b")
         })
@@ -5233,12 +5257,12 @@ def _test_diff_system_ordered_list_no_diff():
     })
 
     old_list = List(
-        keys=[Id("", "id")],
+        keys=ilist([Id("", "id")]),
         elements=[elem1, elem2, elem3]
     )
 
     new_list = List(
-        keys=[Id("", "id")],
+        keys=ilist([Id("", "id")]),
         elements=[elem2, elem1, elem3]
     )
 
@@ -5254,7 +5278,7 @@ def _test_diff_and_patch_large_tree():
                     Id("http://example.com/yang/mod1", "hostname"): Leaf("old-router"),
                     Id("http://example.com/yang/mod1", "motd"): Leaf("Welcome!")
                 }),
-                Id("http://example.com/yang/mod1", "interfaces"): List([Id("http://example.com/yang/mod1", "name")], [
+                Id("http://example.com/yang/mod1", "interfaces"): List(ilist([Id("http://example.com/yang/mod1", "name")]), [
                     Container({
                         Id("http://example.com/yang/mod1", "name"): Leaf("eth0"),
                         Id("http://example.com/yang/mod1", "desc"): Leaf("Uplink interface"),
@@ -5270,7 +5294,7 @@ def _test_diff_and_patch_large_tree():
         }),
         Id("http://example.com/yang/mod2", "mod2"): Container(children={
             Id("http://example.com/yang/mod2", "acl"): Container(children={
-                Id("http://example.com/yang/mod2", "rules"): List([Id("http://example.com/yang/mod2", "id")], [
+                Id("http://example.com/yang/mod2", "rules"): List(ilist([Id("http://example.com/yang/mod2", "id")]), [
                     Container({
                         Id("http://example.com/yang/mod2", "id"): Leaf(u64(10)),
                         Id("http://example.com/yang/mod2", "action"): Leaf("permit"),
@@ -5303,9 +5327,9 @@ def _test_diff_and_patch_large_tree():
                 Id("http://example.com/yang/mod1", "settings"): Container(children={
                     Id("http://example.com/yang/mod1", "hostname"): Leaf("new-router"),
                     # motd removed
-                    Id("http://example.com/yang/mod1", "ntp-servers"): LeafList([LeafListEntryMerge("192.168.100.1"), LeafListEntryMerge("192.168.100.2")])
+                    Id("http://example.com/yang/mod1", "ntp-servers"): LeafList(ilist([LeafListEntryMerge("192.168.100.1"), LeafListEntryMerge("192.168.100.2")]))
                 }),
-                Id("http://example.com/yang/mod1", "interfaces"): List([Id("http://example.com/yang/mod1", "name")], [
+                Id("http://example.com/yang/mod1", "interfaces"): List(ilist([Id("http://example.com/yang/mod1", "name")]), [
                     Container({
                         Id("http://example.com/yang/mod1", "name"): Leaf("eth0"),
                         Id("http://example.com/yang/mod1", "desc"): Leaf("Uplink interface"),
@@ -5322,7 +5346,7 @@ def _test_diff_and_patch_large_tree():
         }),
         Id("http://example.com/yang/mod2", "mod2"): Container(children={
             Id("http://example.com/yang/mod2", "acl"): Container(children={
-                Id("http://example.com/yang/mod2", "rules"): List([Id("http://example.com/yang/mod2", "id")], [
+                Id("http://example.com/yang/mod2", "rules"): List(ilist([Id("http://example.com/yang/mod2", "id")]), [
                     Container({
                         Id("http://example.com/yang/mod2", "id"): Leaf(u64(10)),
                         Id("http://example.com/yang/mod2", "action"): Leaf("permit"),
@@ -5369,7 +5393,7 @@ def _test_prsrc():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "l1"): List([Id(NS_acme, "name")], [
+            Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name")]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("k1"),
                     Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -5389,7 +5413,7 @@ def _test_prsrc_absent():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Absent(),
-            Id(NS_acme, "l1"): List([Id(NS_acme, "name")], [
+            Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name")]), [
                 Absent({
                     Id(NS_acme, "name"): Leaf("k1")
                 }),
@@ -5407,7 +5431,7 @@ def _test_prsrc_root():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "b"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]),
+            Id(NS_acme, "b"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])),
         }, ns="http://example.com/acme", module="acme")
     })
 
@@ -5436,7 +5460,7 @@ def _test_serialize_json():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "l1"): List([Id(NS_acme, "name"), Id(NS_acme, "name_two")], [
+            Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name"), Id(NS_acme, "name_two")]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("k1"),
                     Id(NS_acme, "name_two"): Leaf("k1a"),
@@ -5451,7 +5475,7 @@ def _test_serialize_json():
             ]),
             Id(NS_acme, "b"): Leaf(False),
             Id(NS_acme, "lb"): Leaf(b"Hello Acton \xf0\x9f\xab\xa1"),
-            Id(NS_acme, "llb"): LeafList([LeafListEntryMerge(b"Hello Acton \xf0\x9f\xab\xa1")]),
+            Id(NS_acme, "llb"): LeafList(ilist([LeafListEntryMerge(b"Hello Acton \xf0\x9f\xab\xa1")])),
             Id(NS_acme, "c"): Leaf(u64(18446744073709551615)),
             Id(NS_acme, "d"): Leaf(Decimal(314, -2))
         }, ns="http://example.com/acme", module="acme"),
@@ -5466,7 +5490,7 @@ def _test_to_jsonstr():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "l1"): List([Id(NS_acme, "name"), Id(NS_acme, "name_two")], [
+            Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name"), Id(NS_acme, "name_two")]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("k1"),
                     Id(NS_acme, "name_two"): Leaf("k1a"),
@@ -5481,7 +5505,7 @@ def _test_to_jsonstr():
             ]),
             Id(NS_acme, "b"): Leaf(False),
             Id(NS_acme, "lb"): Leaf(b"Hello Acton \xf0\x9f\xab\xa1"),
-            Id(NS_acme, "llb"): LeafList([LeafListEntryMerge(b"Hello Acton \xf0\x9f\xab\xa1")]),
+            Id(NS_acme, "llb"): LeafList(ilist([LeafListEntryMerge(b"Hello Acton \xf0\x9f\xab\xa1")])),
             Id(NS_acme, "c"): Leaf(u64(18446744073709551615)),
             Id(NS_acme, "d"): Leaf(Decimal(314, -2))
         }, ns="http://example.com/acme", module="acme"),
@@ -5530,7 +5554,7 @@ def _test_to_xmlstr():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "l1"): List([Id(NS_acme, "name"), Id(NS_acme, "name_two")], [
+            Id(NS_acme, "l1"): List(ilist([Id(NS_acme, "name"), Id(NS_acme, "name_two")]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("k1"),
                     Id(NS_acme, "name_two"): Leaf("k1a"),
@@ -5545,7 +5569,7 @@ def _test_to_xmlstr():
             ]),
             Id(NS_acme, "b"): Leaf(False),
             Id(NS_acme, "lb"): Leaf(b"Hello Acton \xf0\x9f\xab\xa1"),
-            Id(NS_acme, "llb"): LeafList([LeafListEntryMerge(b"Hello Acton \xf0\x9f\xab\xa1")]),
+            Id(NS_acme, "llb"): LeafList(ilist([LeafListEntryMerge(b"Hello Acton \xf0\x9f\xab\xa1")])),
             Id(NS_acme, "c"): Leaf(u64(18446744073709551615)),
             Id(NS_acme, "d"): Leaf(Decimal(314, -2))
         }, ns="http://example.com/acme", module="acme"),
@@ -5560,7 +5584,7 @@ def _test_to_xmlstr_root():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "b"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]),
+            Id(NS_acme, "b"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])),
         }, ns="http://example.com/acme", module="acme")
     })
 
@@ -5570,7 +5594,7 @@ def _test_to_xmlstr_module():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "b"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]),
+            Id(NS_acme, "b"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])),
         }, ns="http://example.com/acme", module="acme")
     })
 
@@ -5588,7 +5612,7 @@ def _test_to_xmlstr_leaf_ns():
 
 def _test_to_xmlstr_mixed():
     y1 = Container({
-        Id("http://stratoweave.org/yang/stratoweave-device.yang", "device"): List([Id("http://stratoweave.org/yang/stratoweave-device.yang", "name")], [
+        Id("http://stratoweave.org/yang/stratoweave-device.yang", "device"): List(ilist([Id("http://stratoweave.org/yang/stratoweave-device.yang", "name")]), [
             Container({
                 Id("http://stratoweave.org/yang/stratoweave-device.yang", "name"): Leaf("dev1"),
                 Id("http://stratoweave.org/yang/stratoweave-device.yang", "config"): Container({
@@ -5614,7 +5638,7 @@ def _test_to_xmlstr_root_merge():
     y1 = Container({
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "a"): Leaf(u64(1)),
-            Id(NS_acme, "b"): LeafList([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")]),
+            Id(NS_acme, "b"): LeafList(ilist([LeafListEntryMerge("a"), LeafListEntryMerge("b"), LeafListEntryMerge("c")])),
         }, ns="http://example.com/acme", module="acme")
     })
     y2 = Container({
@@ -5662,7 +5686,7 @@ def _test_to_xmlstr_identityref():
 def _test_to_xmlstr_list_removal():
     y1 = Container({
         Id(NS_acme, "l"): Absent({
-            Id(NS_acme, "l"): List([Id(NS_acme, "name")], [
+            Id(NS_acme, "l"): List(ilist([Id(NS_acme, "name")]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("k1"),
                     Id(NS_acme, "n1"): Leaf(u64(1)),
@@ -5702,9 +5726,9 @@ def _test_filter_container_wildcard():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
+    filt = FNode(None, None, ilist([
         FNode(Id(NS_acme, "foo")),
-    ])
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -5728,11 +5752,11 @@ def _test_filter_container_leaf_content_match():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1"), value_match=u64(1)),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -5753,12 +5777,12 @@ def _test_filter_leaf_content_match_and_select():
             Id(NS_acme, "l1"): Leaf(u64(1)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1"), value_match=u64(2)),
             FNode(Id(NS_acme, "l1")),
-        ]),
-    ])
+        ])),
+    ]))
     testing.assertNone(filter(data, filt))
 
 
@@ -5769,12 +5793,12 @@ def _test_filter_leaf_content_matches_and():
             Id(NS_acme, "l1"): Leaf(u64(1)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1"), value_match=u64(1)),
             FNode(Id(NS_acme, "l1"), value_match=u64(2)),
-        ]),
-    ])
+        ])),
+    ]))
     testing.assertNone(filter(data, filt))
 
 
@@ -5786,7 +5810,7 @@ def _test_filter_content_match_in_output():
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "l1"): Leaf(u64(1)),
             Id(NS_acme, "l3"): Leaf(u64(3)),
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("a"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -5795,23 +5819,23 @@ def _test_filter_content_match_in_output():
             ], ns=NS_acme, module="acme"),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1"), value_match=u64(1)),
             FNode(Id(NS_acme, "l2")),
-            FNode(Id(NS_acme, "l"), children=[
+            FNode(Id(NS_acme, "l"), children=ilist([
                 FNode(Id(NS_acme, "v"), value_match=u64(1)),
                 FNode(Id(NS_acme, "x")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
                 Id(NS_acme, "l1"): Leaf(u64(1)),
-                Id(NS_acme, "l"): List([k], [
+                Id(NS_acme, "l"): List(ilist([k]), [
                     Container({
                         Id(NS_acme, "name"): Leaf("a"),
                         Id(NS_acme, "v"): Leaf(u64(1)),
@@ -5833,11 +5857,11 @@ def _test_filter_container_leaf_select():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1")),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -5857,11 +5881,11 @@ def _test_filter_container_leaf_no_match():
             Id(NS_acme, "l2"): Leaf(u64(2)),
         }, ns=NS_acme, module="acme")
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1"), value_match=u64(3)),
-        ]),
-    ])
+        ])),
+    ]))
     res = filter(data, filt)
     testing.assertEqual(res, None)
 
@@ -5871,7 +5895,7 @@ def _test_filter_list_wildcard():
     k = Id(NS_acme, "name")
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("a"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -5887,17 +5911,17 @@ def _test_filter_list_wildcard():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l")),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "l"): List([k], [
+                Id(NS_acme, "l"): List(ilist([k]), [
                     Container({
                         Id(NS_acme, "name"): Leaf("a"),
                         Id(NS_acme, "v"): Leaf(u64(1)),
@@ -5917,7 +5941,7 @@ def _test_filter_list_keyed_child():
     k = Id(NS_acme, "name")
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("a"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -5933,19 +5957,19 @@ def _test_filter_list_keyed_child():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
-            FNode(Id(NS_acme, "l"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
+            FNode(Id(NS_acme, "l"), children=ilist([
                 FNode(Id(NS_acme, "name"), value_match="a"),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "l"): List([k], [
+                Id(NS_acme, "l"): List(ilist([k]), [
                     Container({
                         Id(NS_acme, "name"): Leaf("a"),
                         Id(NS_acme, "v"): Leaf(u64(1)),
@@ -5962,7 +5986,7 @@ def _test_filter_list_select_leaf():
     k = Id(NS_acme, "name")
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("a"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -5976,20 +6000,20 @@ def _test_filter_list_select_leaf():
             ], ns=NS_acme, module="acme")
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
-            FNode(Id(NS_acme, "l"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
+            FNode(Id(NS_acme, "l"), children=ilist([
                 FNode(Id(NS_acme, "name"), value_match="a"),
                 FNode(Id(NS_acme, "v")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "l"): List([k], [
+                Id(NS_acme, "l"): List(ilist([k]), [
                     Container({
                         Id(NS_acme, "name"): Leaf("a"),
                         Id(NS_acme, "v"): Leaf(u64(1)),
@@ -6007,7 +6031,7 @@ def _test_filter_merge_keeps_multi_key_list_identity():
     payload = Id(NS_acme, "payload")
     pairs = Id(NS_acme, "pairs")
     data = Container({
-        pairs: List([k1, k2], [
+        pairs: List(ilist([k1, k2]), [
             Container({
                 k1: Leaf("1"),
                 k2: Leaf("1"),
@@ -6030,22 +6054,22 @@ def _test_filter_merge_keeps_multi_key_list_identity():
             }),
         ], ns=NS_acme, module="acme"),
     }, ns=NS_acme, module="acme")
-    pair_11 = FNode(pairs, children=[
+    pair_11 = FNode(pairs, children=ilist([
         FNode(k1, value_match="1"),
         FNode(k2, value_match="1"),
         FNode(payload),
-    ])
-    pair_22 = FNode(pairs, children=[
+    ]))
+    pair_22 = FNode(pairs, children=ilist([
         FNode(k1, value_match="2"),
         FNode(k2, value_match="2"),
         FNode(payload),
-    ])
-    filt = FNode(children=filter_merge_list([pair_11, pair_22]))
+    ]))
+    filt = FNode(children=freeze(filter_merge_list([pair_11, pair_22])))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
-            pairs: List([k1, k2], [
+            pairs: List(ilist([k1, k2]), [
                 Container({
                     k1: Leaf("1"),
                     k2: Leaf("1"),
@@ -6071,7 +6095,7 @@ def _test_filter_merge_preserves_subtree_selector():
     out_octets = Id(NS_acme, "out-octets")
     data = Container({
         foo: Container({
-            l: List([name], [
+            l: List(ilist([name]), [
                 Container({
                     name: Leaf("eth0"),
                     statistics: Container({
@@ -6089,25 +6113,25 @@ def _test_filter_merge_preserves_subtree_selector():
             ], ns=NS_acme, module="acme"),
         }, ns=NS_acme, module="acme"),
     }, ns=NS_acme, module="acme")
-    select_statistics = FNode(l, children=[
+    select_statistics = FNode(l, children=ilist([
         FNode(name, value_match="eth0"),
         FNode(statistics),
-    ])
-    select_statistics_in = FNode(l, children=[
+    ]))
+    select_statistics_in = FNode(l, children=ilist([
         FNode(name, value_match="eth0"),
-        FNode(statistics, children=[
+        FNode(statistics, children=ilist([
             FNode(in_octets),
-        ]),
-    ])
-    filt = FNode(children=[
-        FNode(foo, children=filter_merge_list([select_statistics, select_statistics_in])),
-    ])
+        ])),
+    ]))
+    filt = FNode(children=ilist([
+        FNode(foo, children=freeze(filter_merge_list([select_statistics, select_statistics_in]))),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             foo: Container({
-                l: List([name], [
+                l: List(ilist([name]), [
                     Container({
                         name: Leaf("eth0"),
                         statistics: Container({
@@ -6125,19 +6149,19 @@ def _test_filter_leaflist_values():
     """Leaf-list content predicates return only matching values."""
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "ll"): LeafList([LeafListEntryMerge(u64(1)), LeafListEntryMerge(u64(2)), LeafListEntryMerge(u64(3))]),
+            Id(NS_acme, "ll"): LeafList(ilist([LeafListEntryMerge(u64(1)), LeafListEntryMerge(u64(2)), LeafListEntryMerge(u64(3))])),
             Id(NS_acme, "x"): Leaf(u64(9)),
         }, ns=NS_acme, module="acme"),
         Id(NS_acme, "bar"): Container({
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "ll"), value_match=u64(2)),
             FNode(Id(NS_acme, "ll"), value_match=u64(3)),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     # NOTE: Hmm, not entirely sure whether the expected LeafList should contain
     # all elements or just the content-matched ones!? RFC is not super clear...
@@ -6145,7 +6169,7 @@ def _test_filter_leaflist_values():
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "ll"): LeafList([LeafListEntryMerge(u64(2)), LeafListEntryMerge(u64(3))]),
+                Id(NS_acme, "ll"): LeafList(ilist([LeafListEntryMerge(u64(2)), LeafListEntryMerge(u64(3))])),
             }, ns=NS_acme, module="acme")
         }).prsrc(deterministic=True)
     )
@@ -6156,7 +6180,7 @@ def _test_filter_wildcard_value_match():
     k = Id(NS_acme, "name")
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("alpha"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -6168,19 +6192,19 @@ def _test_filter_wildcard_value_match():
             ], ns=NS_acme, module="acme")
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
-            FNode(Id(NS_acme, "l"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
+            FNode(Id(NS_acme, "l"), children=ilist([
                 FNode(Id(NS_acme, "name"), value_match=VWildcard("a*")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "l"): List([k], [
+                Id(NS_acme, "l"): List(ilist([k]), [
                     Container({
                         Id(NS_acme, "name"): Leaf("alpha"),
                         Id(NS_acme, "v"): Leaf(u64(1)),
@@ -6199,17 +6223,17 @@ def _test_filter_empty_list_keeps_sibling():
         Id(NS_acme, "foo"): Container({
             Id(NS_acme, "l1"): Leaf(u64(1)),
             Id(NS_acme, "l2"): Leaf(u64(2)),
-            Id(NS_acme, "l"): List([k], [], ns=NS_acme, module="acme"),
+            Id(NS_acme, "l"): List(ilist([k]), [], ns=NS_acme, module="acme"),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1")),
-            FNode(Id(NS_acme, "l"), children=[
+            FNode(Id(NS_acme, "l"), children=ilist([
                 FNode(Id(NS_acme, "v")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = expect(filter(data, filt), "filter result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6234,11 +6258,11 @@ def _test_prune_container_leaf_select():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1")),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6264,11 +6288,11 @@ def _test_prune_container_predicate_only():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1"), value_match=u64(1)),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6285,7 +6309,7 @@ def _test_prune_list_keyed():
     k = Id(NS_acme, "name")
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("a"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -6298,19 +6322,19 @@ def _test_prune_list_keyed():
             ], ns=NS_acme, module="acme")
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
-            FNode(Id(NS_acme, "l"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
+            FNode(Id(NS_acme, "l"), children=ilist([
                 FNode(Id(NS_acme, "name"), value_match="a"),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "l"): List([k], [
+                Id(NS_acme, "l"): List(ilist([k]), [
                     Container({
                         Id(NS_acme, "name"): Leaf("b"),
                         Id(NS_acme, "v"): Leaf(u64(2)),
@@ -6326,7 +6350,7 @@ def _test_prune_list_select_leaf():
     k = Id(NS_acme, "name")
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("a"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -6340,20 +6364,20 @@ def _test_prune_list_select_leaf():
             ], ns=NS_acme, module="acme")
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
-            FNode(Id(NS_acme, "l"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
+            FNode(Id(NS_acme, "l"), children=ilist([
                 FNode(Id(NS_acme, "name"), value_match="a"),
                 FNode(Id(NS_acme, "v")),
-            ]),
-        ]),
-    ])
+            ])),
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "l"): List([k], [
+                Id(NS_acme, "l"): List(ilist([k]), [
                     Container({
                         Id(NS_acme, "name"): Leaf("a"),
                         Id(NS_acme, "x"): Leaf(u64(9)),
@@ -6377,9 +6401,9 @@ def _test_prune_list_select_before_predicate():
     name = Id("", "items")
     a = Container({key: Leaf("a"), x: Leaf(1), y: Leaf(2)})
     b = Container({key: Leaf("b"), x: Leaf(3), y: Leaf(4)})
-    tree = Container({name: List([key], [a, b])})
-    filt = FNode(children=[FNode(name, children=[FNode(x), FNode(y), FNode(key, value_match="a")])])
-    expected = Container({name: List([key], [Container({key: Leaf("a")}), b])})
+    tree = Container({name: List(ilist([key]), [a, b])})
+    filt = FNode(children=ilist([FNode(name, children=ilist([FNode(x), FNode(y), FNode(key, value_match="a")]))]))
+    expected = Container({name: List(ilist([key]), [Container({key: Leaf("a")}), b])})
     testing.assertEqual(prune(tree, filt), expected)
     testing.assertEqual(a, Container({key: Leaf("a"), x: Leaf(1), y: Leaf(2)}))
     testing.assertEqual(b, Container({key: Leaf("b"), x: Leaf(3), y: Leaf(4)}))
@@ -6389,22 +6413,22 @@ def _test_prune_leaflist_values():
     """Prune should remove matching leaf-list values."""
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "ll"): LeafList([LeafListEntryMerge(u64(1)), LeafListEntryMerge(u64(2)), LeafListEntryMerge(u64(3))]),
+            Id(NS_acme, "ll"): LeafList(ilist([LeafListEntryMerge(u64(1)), LeafListEntryMerge(u64(2)), LeafListEntryMerge(u64(3))])),
             Id(NS_acme, "x"): Leaf(u64(9)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "ll"), value_match=u64(2)),
             FNode(Id(NS_acme, "ll"), value_match=u64(3)),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
         Container({
             Id(NS_acme, "foo"): Container({
-                Id(NS_acme, "ll"): LeafList([LeafListEntryMerge(u64(1))]),
+                Id(NS_acme, "ll"): LeafList(ilist([LeafListEntryMerge(u64(1))])),
                 Id(NS_acme, "x"): Leaf(u64(9)),
             }, ns=NS_acme, module="acme")
         }).prsrc(deterministic=True)
@@ -6422,11 +6446,11 @@ def _test_prune_leaf_predicate_no_match_noop():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l1"), value_match=u64(999)),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6445,9 +6469,9 @@ def _test_prune_container_wildcard():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
+    filt = FNode(None, None, ilist([
         FNode(Id(NS_acme, "foo")),
-    ])
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6464,7 +6488,7 @@ def _test_prune_list_wildcard():
     k = Id(NS_acme, "name")
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "l"): List([k], [
+            Id(NS_acme, "l"): List(ilist([k]), [
                 Container({
                     Id(NS_acme, "name"): Leaf("a"),
                     Id(NS_acme, "v"): Leaf(u64(1)),
@@ -6477,11 +6501,11 @@ def _test_prune_list_wildcard():
             Id(NS_acme, "x"): Leaf(u64(9)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "l")),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6497,16 +6521,16 @@ def _test_prune_leaflist_all_values_removed():
     """Pruning all leaf-list values should remove the leaf-list node."""
     data = Container({
         Id(NS_acme, "foo"): Container({
-            Id(NS_acme, "ll"): LeafList([LeafListEntryMerge(u64(1)), LeafListEntryMerge(u64(2))]),
+            Id(NS_acme, "ll"): LeafList(ilist([LeafListEntryMerge(u64(1)), LeafListEntryMerge(u64(2))])),
             Id(NS_acme, "x"): Leaf(u64(9)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "ll"), value_match=u64(1)),
             FNode(Id(NS_acme, "ll"), value_match=u64(2)),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6528,11 +6552,11 @@ def _test_prune_missing_child_noop():
             Id(NS_acme, "b1"): Leaf(u64(7)),
         }, ns=NS_acme, module="acme"),
     })
-    filt = FNode(None, None, [
-        FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(None, None, ilist([
+        FNode(Id(NS_acme, "foo"), children=ilist([
             FNode(Id(NS_acme, "does-not-exist")),
-        ]),
-    ])
+        ])),
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6546,9 +6570,9 @@ def _test_prune_named_root_filter():
         Id(NS_acme, "l1"): Leaf(u64(1)),
         Id(NS_acme, "l2"): Leaf(u64(2)),
     }, ns=NS_acme, module="acme")
-    filt = FNode(Id(NS_acme, "foo"), children=[
+    filt = FNode(Id(NS_acme, "foo"), children=ilist([
         FNode(Id(NS_acme, "l1")),
-    ])
+    ]))
     res = expect(prune(data, filt), "prune result")
     testing.assertEqual(
         res.prsrc(deterministic=True),
@@ -6592,7 +6616,7 @@ def _test_serialization_roundtrip_list():
     ns_list = "http://example.com/list"
     key_name = Id(ns_list, "key")
 
-    original = OList([key_name], [
+    original = OList(ilist([key_name]), [
         Container({
             key_name: Leaf("item1"),
             Id(ns_list, "value"): Leaf(100)
@@ -6652,16 +6676,16 @@ def _test_serialization_roundtrip_leaflist():
     ns_ll = "http://example.com/ll"
 
     original = Container({
-        Id(ns_ll, "strings"): LeafList([
+        Id(ns_ll, "strings"): LeafList(ilist([
             LeafListEntryMerge("a"),
             LeafListEntryMerge("b"),
             LeafListEntryMerge("c"),
-        ], user_order=True),
-        Id(ns_ll, "numbers"): LeafList([
+        ]), user_order=True),
+        Id(ns_ll, "numbers"): LeafList(ilist([
             LeafListEntryMerge(1),
             LeafListEntryMerge(2),
             LeafListEntryMerge(3),
-        ]),
+        ])),
     }, ns=ns_ll, module="ll")
 
     return _serde_roundtrip_json(original)
@@ -6691,13 +6715,13 @@ def _test_serialization_roundtrip_operations():
     original = Container({
         Id(ns_ops, "create-leaf"): CreateLeaf(u64(7), ns=ns_ops, module="ops"),
         Id(ns_ops, "replace-leaf"): ReplaceLeaf("new-value", ns=ns_ops, module="ops"),
-        Id(ns_ops, "entries"): LeafList([
+        Id(ns_ops, "entries"): LeafList(ilist([
             LeafListEntryMerge("keep"),
             LeafListEntryRemove("drop"),
             LeafListEntryCreate("new"),
             LeafListEntryDelete("gone"),
             LeafListEntryReplace("updated"),
-        ], ns=ns_ops, module="ops"),
+        ]), ns=ns_ops, module="ops"),
         Id(ns_ops, "absent"): Absent({
             Id(ns_ops, "child"): Leaf("gone"),
         }, ns=ns_ops, module="ops"),
@@ -6735,16 +6759,16 @@ def _test_serialization_roundtrip_complex():
 
     original = Container({
         Id(ns_network, "config"): Container({
-            Id(ns_network, "interfaces"): OList([iface_name], [
+            Id(ns_network, "interfaces"): OList(ilist([iface_name]), [
                 Container({
                     iface_name: Leaf("eth0"),
                     Id(ns_network, "ip"): Leaf("192.168.1.1"),
                     Id(ns_network, "mtu"): Leaf(u64(1500)),
-                    Id(ns_network, "vlans"): LeafList([
+                    Id(ns_network, "vlans"): LeafList(ilist([
                         LeafListEntryMerge(u64(10)),
                         LeafListEntryMerge(u64(20)),
                         LeafListEntryMerge(u64(30)),
-                    ]),
+                    ])),
                 }),
                 Container({
                     iface_name: Leaf("eth1"),
@@ -6753,7 +6777,7 @@ def _test_serialization_roundtrip_complex():
                     Id(ns_network, "enabled"): Leaf(True),
                 })
             ], ns=ns_network, module="network"),
-            Id(ns_network, "routes"): List([route_dest], [
+            Id(ns_network, "routes"): List(ilist([route_dest]), [
                 Container({
                     route_dest: Leaf("0.0.0.0/0"),
                     Id(ns_network, "gateway"): Leaf("192.168.1.254"),

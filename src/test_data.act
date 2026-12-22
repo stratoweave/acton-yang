@@ -859,7 +859,7 @@ def _test_json_path_list():
     # Should create a list with single element
     expected = ygdata.Container({
       ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-        ygdata.Id("urn:example:y1", "l1"): ygdata.List([ygdata.Id("urn:example:y1", "name")], [
+        ygdata.Id("urn:example:y1", "l1"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "name")]), [
           ygdata.Container({
             ygdata.Id("urn:example:y1", "name"): ygdata.Leaf('test'),
             ygdata.Id("urn:example:y1", "value"): ygdata.Leaf('data')
@@ -922,7 +922,7 @@ def _test_json_path_remove():
     # Should contain an Absent node with the key
     expected = ygdata.Container({
       ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-        ygdata.Id("urn:example:y1", "l1"): ygdata.List([ygdata.Id("urn:example:y1", "name")], [
+        ygdata.Id("urn:example:y1", "l1"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "name")]), [
           ygdata.Absent({
             ygdata.Id("urn:example:y1", "name"): ygdata.Leaf('test')
           })
@@ -1009,10 +1009,10 @@ def _test_json_path_nested_lists():
     gd = from_json_path(s, {"y1:inner": [{"inner-key": "key2", "value": "test-value"}]}, ["y1:c1", "outer", "key1", "inner", "key2"])
     expected = ygdata.Container({
         ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "outer"): ygdata.List([ygdata.Id("urn:example:y1", "outer-key")], [
+            ygdata.Id("urn:example:y1", "outer"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "outer-key")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:y1", "outer-key"): ygdata.Leaf('key1'),
-                    ygdata.Id("urn:example:y1", "inner"): ygdata.List([ygdata.Id("urn:example:y1", "inner-key")], [
+                    ygdata.Id("urn:example:y1", "inner"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "inner-key")]), [
                         ygdata.Container({
                             ygdata.Id("urn:example:y1", "inner-key"): ygdata.Leaf('key2'),
                             ygdata.Id("urn:example:y1", "value"): ygdata.Leaf('test-value')
@@ -1028,13 +1028,13 @@ def _test_json_path_nested_lists():
     gd2 = from_json_path(s, {"y1:deep": [{"deep-key": "key3", "data": 42}]}, ["y1:c1", "outer", "key1", "inner", "key2", "deep", "key3"])
     expected2 = ygdata.Container({
         ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "outer"): ygdata.List([ygdata.Id("urn:example:y1", "outer-key")], [
+            ygdata.Id("urn:example:y1", "outer"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "outer-key")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:y1", "outer-key"): ygdata.Leaf('key1'),
-                    ygdata.Id("urn:example:y1", "inner"): ygdata.List([ygdata.Id("urn:example:y1", "inner-key")], [
+                    ygdata.Id("urn:example:y1", "inner"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "inner-key")]), [
                         ygdata.Container({
                             ygdata.Id("urn:example:y1", "inner-key"): ygdata.Leaf('key2'),
-                            ygdata.Id("urn:example:y1", "deep"): ygdata.List([ygdata.Id("urn:example:y1", "deep-key")], [
+                            ygdata.Id("urn:example:y1", "deep"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "deep-key")]), [
                                 ygdata.Container({
                                     ygdata.Id("urn:example:y1", "deep-key"): ygdata.Leaf('key3'),
                                     ygdata.Id("urn:example:y1", "data"): ygdata.Leaf(int(42))
@@ -1072,7 +1072,7 @@ def _test_json_path_coerces_list_keys_to_schema_types():
     gd = from_json_path(s, {"y1:item": [{"id": 42, "value": "typed"}]}, ["y1:c1", "item", "42"])
     expected = ygdata.Container({
         ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "item"): ygdata.List([ygdata.Id("urn:example:y1", "id")], [
+            ygdata.Id("urn:example:y1", "item"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "id")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:y1", "id"): ygdata.Leaf(u64(42)),
                     ygdata.Id("urn:example:y1", "value"): ygdata.Leaf("typed")
@@ -1312,7 +1312,7 @@ def _test_netconf_leaflist_merge_and_remove():
     expected = ygdata.Container({
         ygdata.Id("urn:example:y", "c1"): ygdata.Container({
             ygdata.Id("urn:example:y", "ll"): ygdata.LeafList(
-                [ygdata.LeafListEntryMerge('keep'), ygdata.LeafListEntryRemove('drop')]
+                ilist([ygdata.LeafListEntryMerge('keep'), ygdata.LeafListEntryRemove('drop')])
             )
         }, ns='urn:example:y', module='y')
     })
@@ -1342,7 +1342,7 @@ def _test_netconf_leaflist_all_delete():
     expected = ygdata.Container({
         ygdata.Id("urn:example:y", "c1"): ygdata.Container({
             ygdata.Id("urn:example:y", "ll"): ygdata.LeafList(
-                [ygdata.LeafListEntryDelete('drop')]
+                ilist([ygdata.LeafListEntryDelete('drop')])
             )
         }, ns='urn:example:y', module='y')
     })
@@ -1372,7 +1372,7 @@ def _test_netconf_leaflist_all_remove():
     expected = ygdata.Container({
         ygdata.Id("urn:example:y", "c1"): ygdata.Container({
             ygdata.Id("urn:example:y", "ll"): ygdata.LeafList(
-                [ygdata.LeafListEntryRemove('gone')]
+                ilist([ygdata.LeafListEntryRemove('gone')])
             )
         }, ns='urn:example:y', module='y')
     })
@@ -1520,10 +1520,10 @@ def _test_netconf_delete_container():
     gd3 = from_json_path(s, path=["y1:c1", "outer", "key1", "inner", "key2"], op="remove")
     expected3 = ygdata.Container({
         ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "outer"): ygdata.List([ygdata.Id("urn:example:y1", "outer-key")], [
+            ygdata.Id("urn:example:y1", "outer"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "outer-key")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:y1", "outer-key"): ygdata.Leaf('key1'),
-                    ygdata.Id("urn:example:y1", "inner"): ygdata.List([ygdata.Id("urn:example:y1", "inner-key")], [
+                    ygdata.Id("urn:example:y1", "inner"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "inner-key")]), [
                         ygdata.Absent({
                             ygdata.Id("urn:example:y1", "inner-key"): ygdata.Leaf('key2')
                         })
@@ -1565,7 +1565,7 @@ def _test_json_path_container_list_container():
     gd = from_json_path(s, {"y1:bottom": {"data": "test", "value": 42}}, ["y1:top", "middle", "item1", "bottom"])
     expected = ygdata.Container({
         ygdata.Id("urn:example:y1", "top"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "middle"): ygdata.List([ygdata.Id("urn:example:y1", "name")], [
+            ygdata.Id("urn:example:y1", "middle"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "name")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:y1", "name"): ygdata.Leaf('item1'),
                     ygdata.Id("urn:example:y1", "bottom"): ygdata.Container({
@@ -1582,7 +1582,7 @@ def _test_json_path_container_list_container():
     gd2 = from_json_path(s, path=["y1:top", "middle", "item1", "bottom"], op="remove")
     expected2 = ygdata.Container({
         ygdata.Id("urn:example:y1", "top"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "middle"): ygdata.List([ygdata.Id("urn:example:y1", "name")], [
+            ygdata.Id("urn:example:y1", "middle"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "name")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:y1", "name"): ygdata.Leaf('item1'),
                     ygdata.Id("urn:example:y1", "bottom"): ygdata.Absent()
@@ -1729,34 +1729,34 @@ def _test_resolve_fields():
     msg = ygdata.Id(ns1, "msg")
     extra = ygdata.Id("urn:example:y2", "extra")
 
-    testing.assertEqual(resolve_fields(c1, "l1"), [ygdata.FNode(l1)])
-    testing.assertEqual(resolve_fields(c1, "l1;l2"), [ygdata.FNode(l1), ygdata.FNode(l2)])
-    testing.assertEqual(resolve_fields(c1, "entry(name;sub/a)"), [
-        ygdata.FNode(entry, children=[
+    testing.assertEqual(resolve_fields(c1, "l1"), ilist([ygdata.FNode(l1)]))
+    testing.assertEqual(resolve_fields(c1, "l1;l2"), ilist([ygdata.FNode(l1), ygdata.FNode(l2)]))
+    testing.assertEqual(resolve_fields(c1, "entry(name;sub/a)"), ilist([
+        ygdata.FNode(entry, children=ilist([
             ygdata.FNode(name),
-            ygdata.FNode(sub, children=[ygdata.FNode(a)]),
-        ]),
-    ])
-    testing.assertEqual(resolve_fields(c1, "entry/sub(a;b);l1"), [
-        ygdata.FNode(entry, children=[
-            ygdata.FNode(sub, children=[ygdata.FNode(a), ygdata.FNode(b)]),
-        ]),
+            ygdata.FNode(sub, children=ilist([ygdata.FNode(a)])),
+        ])),
+    ]))
+    testing.assertEqual(resolve_fields(c1, "entry/sub(a;b);l1"), ilist([
+        ygdata.FNode(entry, children=ilist([
+            ygdata.FNode(sub, children=ilist([ygdata.FNode(a), ygdata.FNode(b)])),
+        ])),
         ygdata.FNode(l1),
-    ])
-    testing.assertEqual(resolve_fields(c1, "entry(v);log(msg)"), [
-        ygdata.FNode(entry, children=[ygdata.FNode(v)]),
-        ygdata.FNode(log, children=[ygdata.FNode(msg)]),
-    ])
-    testing.assertEqual(resolve_fields(c1, "entry/v;entry(sub)"), [
-        ygdata.FNode(entry, children=[ygdata.FNode(v), ygdata.FNode(sub)]),
-    ])
-    testing.assertEqual(resolve_fields(c1, "entry;entry/v"), [ygdata.FNode(entry)])
-    testing.assertEqual(resolve_fields(c1, "y2:extra;ll"), [ygdata.FNode(extra), ygdata.FNode(ll)])
-    testing.assertEqual(resolve_fields(s, "y1:c1/entry/name"), [
-        ygdata.FNode(c1_id, children=[
-            ygdata.FNode(entry, children=[ygdata.FNode(name)]),
-        ]),
-    ])
+    ]))
+    testing.assertEqual(resolve_fields(c1, "entry(v);log(msg)"), ilist([
+        ygdata.FNode(entry, children=ilist([ygdata.FNode(v)])),
+        ygdata.FNode(log, children=ilist([ygdata.FNode(msg)])),
+    ]))
+    testing.assertEqual(resolve_fields(c1, "entry/v;entry(sub)"), ilist([
+        ygdata.FNode(entry, children=ilist([ygdata.FNode(v), ygdata.FNode(sub)])),
+    ]))
+    testing.assertEqual(resolve_fields(c1, "entry;entry/v"), ilist([ygdata.FNode(entry)]))
+    testing.assertEqual(resolve_fields(c1, "y2:extra;ll"), ilist([ygdata.FNode(extra), ygdata.FNode(ll)]))
+    testing.assertEqual(resolve_fields(s, "y1:c1/entry/name"), ilist([
+        ygdata.FNode(c1_id, children=ilist([
+            ygdata.FNode(entry, children=ilist([ygdata.FNode(name)])),
+        ])),
+    ]))
 
 
 def _test_resolve_fields_errors():
@@ -1836,7 +1836,7 @@ def _test_select_fields():
     testing.assertNone(select_fields(c1_data, resolve_fields(c1, "l2")))
 
     testing.assertEqual(select_fields(c1_data, resolve_fields(c1, "entry(sub/b)"))!.prsrc(), ygdata.Container({
-        entry: ygdata.List([name], [
+        entry: ygdata.List(ilist([name]), [
             ygdata.Container({
                 sub: ygdata.Container({b: ygdata.Leaf("b2")}),
                 name: ygdata.Leaf("e2"),
@@ -1845,7 +1845,7 @@ def _test_select_fields():
     }, ns=ns1, module="y1").prsrc())
 
     testing.assertEqual(select_fields(c1_data, resolve_fields(c1, "entry(v;sub/b)"))!.prsrc(), ygdata.Container({
-        entry: ygdata.List([name], [
+        entry: ygdata.List(ilist([name]), [
             ygdata.Container({
                 v: ygdata.Leaf("v1"),
                 name: ygdata.Leaf("e1"),
@@ -1859,7 +1859,7 @@ def _test_select_fields():
     }, ns=ns1, module="y1").prsrc())
 
     testing.assertEqual(select_fields(c1_data, resolve_fields(c1, "entry/name"))!.prsrc(), ygdata.Container({
-        entry: ygdata.List([name], [
+        entry: ygdata.List(ilist([name]), [
             ygdata.Container({name: ygdata.Leaf("e1")}),
             ygdata.Container({name: ygdata.Leaf("e2")}),
             ygdata.Container({name: ygdata.Leaf("e3")}),
@@ -1867,24 +1867,24 @@ def _test_select_fields():
     }, ns=ns1, module="y1").prsrc())
 
     testing.assertEqual(select_fields(c1_data, resolve_fields(c1, "log(level)"))!.prsrc(), ygdata.Container({
-        log: ygdata.KeylessList([
+        log: ygdata.KeylessList(ilist([
             ygdata.Container({level: ygdata.Leaf("info")}),
-        ]),
+        ])),
     }, ns=ns1, module="y1").prsrc())
 
     testing.assertEqual(select_fields(c1_data, resolve_fields(c1, "log(msg;level)"))!.prsrc(), ygdata.Container({
-        log: ygdata.KeylessList([
+        log: ygdata.KeylessList(ilist([
             ygdata.Container({msg: ygdata.Leaf("m1"), level: ygdata.Leaf("info")}),
             ygdata.Container({msg: ygdata.Leaf("m2")}),
-        ]),
+        ])),
     }, ns=ns1, module="y1").prsrc())
 
     testing.assertEqual(select_fields(c1_data, resolve_fields(c1, "ll;y2:extra"))!.prsrc(), ygdata.Container({
-        ll: ygdata.LeafList([ygdata.LeafListEntryMerge("x"), ygdata.LeafListEntryMerge("y")]),
+        ll: ygdata.LeafList(ilist([ygdata.LeafListEntryMerge("x"), ygdata.LeafListEntryMerge("y")])),
         extra: ygdata.Leaf("more", ns="urn:example:y2", module="y2"),
     }, ns=ns1, module="y1").prsrc())
 
-    testing.assertEqual(select_fields(entry_data, resolve_fields(c1.get("entry"), "sub/a"))!.prsrc(), ygdata.List([name], [
+    testing.assertEqual(select_fields(entry_data, resolve_fields(c1.get("entry"), "sub/a"))!.prsrc(), ygdata.List(ilist([name]), [
         ygdata.Container({
             sub: ygdata.Container({a: ygdata.Leaf("a1")}),
             name: ygdata.Leaf("e1"),
@@ -2037,7 +2037,7 @@ def _test_xml_path_list():
     gd = from_xml_path(s, body, ["y1:c1", "l1", "test"])
     expected = ygdata.Container({
         ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "l1"): ygdata.List([ygdata.Id("urn:example:y1", "name")], [
+            ygdata.Id("urn:example:y1", "l1"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "name")]), [
                 ygdata.Container({
                     ygdata.Id("urn:example:y1", "name"): ygdata.Leaf('test'),
                     ygdata.Id("urn:example:y1", "value"): ygdata.Leaf('data')
@@ -2067,7 +2067,7 @@ def _test_xml_path_remove_list_element():
     gd = from_xml_path(s, path=["y1:c1", "l1", "test"], op="remove")
     expected = ygdata.Container({
         ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "l1"): ygdata.List([ygdata.Id("urn:example:y1", "name")], [
+            ygdata.Id("urn:example:y1", "l1"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "name")]), [
                 ygdata.Absent({
                     ygdata.Id("urn:example:y1", "name"): ygdata.Leaf('test')
                 })
@@ -2185,7 +2185,7 @@ def _test_json_path_replace_list_element():
     gd = from_json_path(s, {"y1:l1": [{"name": "test", "value": "data"}]}, ["y1:c1", "l1", "test"], "replace")
     expected = ygdata.Container({
         ygdata.Id("urn:example:y1", "c1"): ygdata.Container({
-            ygdata.Id("urn:example:y1", "l1"): ygdata.List([ygdata.Id("urn:example:y1", "name")], [
+            ygdata.Id("urn:example:y1", "l1"): ygdata.List(ilist([ygdata.Id("urn:example:y1", "name")]), [
                 ygdata.Replace({
                     ygdata.Id("urn:example:y1", "name"): ygdata.Leaf('test'),
                     ygdata.Id("urn:example:y1", "value"): ygdata.Leaf('data')
