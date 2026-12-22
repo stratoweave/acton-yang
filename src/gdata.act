@@ -3187,7 +3187,10 @@ def _prune_list(data: Node, flist: list[FNode]) -> (node: ?Node, matched: bool, 
         if len(new_elements) == 0:
             return (node=None, matched=True, select=True)
         if isinstance(data, OList):
-            return (node=OList(data.keys, ns=data.ns, module=data.module, by_key_order=(new_elements, [k for k in data.order if k in new_elements])), matched=True, select=True)
+            order = data.order
+            if len(new_elements) < len(data.elements):
+                order = [k for k in order if k in new_elements]
+            return (node=OList(data.keys, ns=data.ns, module=data.module, by_key_order=(new_elements, order)), matched=True, select=True)
         return (node=List(data.keys, ns=data.ns, module=data.module, by_key=new_elements), matched=True, select=True)
     if isinstance(data, KeylessList):
         new_elements: list[Node] = []
@@ -3430,7 +3433,13 @@ def _patch_rec(old: ?Node, p: ?Node, path: ?_GdataPath) -> ?Node:
         if len(elements) == 0:
             return None
         if isinstance(old, OList) and isinstance(p, OList):
-            order = [k for k in old.order if k in elements] + [k for k in p.order if k in elements and k not in old.elements]
+            new_keys = [k for k in p.order if k in elements and k not in old.elements]
+            order = old.order
+            if len(elements) < len(old.elements) + len(new_keys):
+                gone = set([k for k in p.order if k not in elements])
+                order = [k for k in order if k not in gone]
+            if len(new_keys) > 0:
+                order = order + new_keys
             return OList(old.keys, ns=old.ns, module=old.module, by_key_order=(elements, order))
         return List(old.keys, ns=old.ns, module=old.module, by_key=elements)
 
